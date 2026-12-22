@@ -1,0 +1,8 @@
+.app { display: flex; height: 100%; width: 100%; }
+.main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.body { flex: 1; display: flex; min-height: 0; }
+.banner {
+  background: #fdecea; color: #b3261e; font-size: 13px; padding: 6px 16px; text-align: center;
+  border-bottom: 1px solid #f5c6c2;
+}
+.sync { background: #fff8e1; color: #8a6d00; font-size: 12px; padding: 4px 16px; text-align: center; }

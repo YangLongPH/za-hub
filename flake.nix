@@ -1,5 +1,5 @@
 {
-  description = "za-hub: 1 phiên Zalo Web, nhiều máy";
+  description = "za-hub: Zalo client tự build, nhiều máy dùng như 1";
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   outputs = { nixpkgs, ... }:
     let

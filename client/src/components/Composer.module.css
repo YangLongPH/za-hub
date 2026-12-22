@@ -1,0 +1,32 @@
+.composer { background: var(--panel); border-top: 1px solid var(--border); position: relative; flex-shrink: 0; }
+.drag { outline: 2px dashed var(--blue); outline-offset: -4px; }
+.dropHint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(229, 239, 255, .85); color: var(--blue); font-weight: 600; pointer-events: none; }
+.toolbar { display: flex; align-items: center; gap: 2px; padding: 4px 10px; border-bottom: 1px solid var(--border); }
+.toolbar label { cursor: pointer; }
+.inputRow { display: flex; align-items: flex-end; gap: 6px; padding: 8px 12px 10px 16px; }
+.input {
+  flex: 1; border: 0; outline: 0; resize: none; font-size: 14px; line-height: 20px; padding: 6px 0; max-height: 160px;
+  background: transparent; min-height: 32px;
+}
+.input::placeholder { color: var(--muted); }
+.right { display: flex; align-items: center; gap: 2px; }
+.sendBtn { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; color: var(--blue); border-radius: 6px; }
+.sendBtn:hover { background: var(--hover); }
+.likeBtn { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; }
+.likeBtn:hover { background: var(--hover); }
+.quoteBar { display: flex; align-items: center; gap: 10px; padding: 8px 16px 0; }
+.quoteLine { width: 3px; height: 32px; background: var(--blue); border-radius: 2px; }
+.quoteBody { flex: 1; min-width: 0; }
+.quoteName { font-size: 12px; font-weight: 600; }
+.quoteText { font-size: 12px; color: var(--muted); }
+.files { display: flex; gap: 8px; padding: 8px 16px 0; flex-wrap: wrap; }
+.fileChip { position: relative; display: flex; align-items: center; background: var(--hover); border-radius: 6px; padding: 4px; max-width: 200px; }
+.fileThumb { width: 56px; height: 56px; object-fit: cover; border-radius: 4px; }
+.fileName { font-size: 12px; padding: 6px 20px 6px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fileRm { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%; background: var(--text); color: #fff; display: flex; align-items: center; justify-content: center; }
+.mentionPop {
+  position: absolute; bottom: 100%; left: 16px; background: #fff; border-radius: 8px; box-shadow: var(--shadow); border: 1px solid var(--border);
+  min-width: 240px; max-height: 260px; overflow: auto; padding: 4px 0; z-index: 50;
+}
+.mentionItem { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 12px; text-align: left; font-size: 13px; }
+.mentionItem:hover, .mentionActive { background: var(--hover); }

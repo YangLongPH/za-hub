@@ -1,13 +1,17 @@
 {
   "name": "za-hub",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Giữ 1 phiên Zalo Web, fan-out realtime cho nhiều máy",
+  "description": "Zalo client tự build: 1 hub giữ phiên Zalo, nhiều máy dùng như 1",
   "scripts": {
-    "start": "node hub.mjs"
+    "server": "node --no-warnings=ExperimentalWarning server/index.mjs",
+    "start": "npm run server",
+    "build": "npm --prefix client run build",
+    "dev": "npm --prefix client run dev"
   },
   "dependencies": {
+    "busboy": "^1.6.0",
     "ws": "^8.18.0",
     "zca-js": "^2.4.0"
   }
