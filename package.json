@@ -8,11 +8,15 @@
     "server": "node --no-warnings=ExperimentalWarning server/index.mjs",
     "start": "npm run server",
     "build": "npm --prefix client run build",
-    "dev": "npm --prefix client run dev"
+    "dev": "npm --prefix client run dev",
+    "postinstall": "patch-package"
   },
   "dependencies": {
     "busboy": "^1.6.0",
     "ws": "^8.18.0",
     "zca-js": "^2.4.0"
+  },
+  "devDependencies": {
+    "patch-package": "^8.0.1"
   }
 }

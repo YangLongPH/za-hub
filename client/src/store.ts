@@ -31,6 +31,8 @@ interface State {
   forwardMsg: MessageView | null;
   toast: string | null;
   syncStatus: string | null;
+  syncing: boolean;
+  runSync: () => Promise<void>;
 
   setMe: (me: Me) => void;
   setWs: (v: boolean) => void;
@@ -79,6 +81,7 @@ export const useStore = create<State>((set, get) => ({
   forwardMsg: null,
   toast: null,
   syncStatus: null,
+  syncing: false,
 
   setMe: (me) => set({ me, hubConnected: me.hubConnected }),
   setWs: (wsConnected) => set({ wsConnected }),
@@ -191,6 +194,21 @@ export const useStore = create<State>((set, get) => ({
   setForward: (forwardMsg) => set({ forwardMsg }),
   showToast: (toast) => { set({ toast }); if (toast) setTimeout(() => get().toast === toast && set({ toast: null }), 2500); },
   setSync: (syncStatus) => set({ syncStatus }),
+  // "Đồng bộ tin nhắn" từ điện thoại (như Zalo Web); xong thì nạp lại hội thoại + thread đang mở
+  runSync: async () => {
+    if (get().syncing) return;
+    set({ syncing: true, syncStatus: "Đang gửi yêu cầu đồng bộ tới điện thoại... (xác nhận trên điện thoại nếu được hỏi)" });
+    try {
+      const r = (await api.sync()) as { imported: number; errors: unknown[] };
+      try { localStorage.setItem("zahub_synced", "1"); } catch {}
+      get().showToast(`Đã đồng bộ ${r.imported} tin nhắn`);
+      await get().loadConversations();
+      const cur = get().current;
+      if (cur) { set({ messages: { ...get().messages, [cur]: { list: [], hasMore: true, loading: false, loaded: false } } }); void get().loadMessages(cur); }
+    } catch (e) {
+      get().showToast("Đồng bộ lỗi: " + (e as Error).message);
+    } finally { set({ syncing: false, syncStatus: null }); }
+  },
 
   markSeen: (key) => {
     const c = get().conversations[key];

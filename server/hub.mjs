@@ -2,7 +2,7 @@
 import { ThreadType } from "zca-js";
 import { EventEmitter } from "node:events";
 import { gunzipSync } from "node:zlib";
-import { toMessageView, previewText, threadKey, parseKey, userToView, groupToView, stickerToView } from "./mapper.mjs";
+import { toMessageView, previewText, threadKey, parseKey, userToView, groupToView, stickerToView, syncedToMessage } from "./mapper.mjs";
 
 export class Hub extends EventEmitter {
   constructor({ api, db, log = console }) {
@@ -634,22 +634,50 @@ export class Hub extends EventEmitter {
 
   async syncFromPhone(opts = {}) {
     const r = await this.api.syncMessages({ ...opts, onProgress: (p) => this.emit("event", { kind: "sync_progress", data: p }) });
-    let n = 0;
+    const convs = (r.conversations ?? []).filter((c) => c.threadId);
+    // hồ sơ người gửi chưa biết (người lạ, thành viên nhóm) → tên/avatar đúng ngay khi lưu
+    const unknown = new Set();
+    for (const c of convs) {
+      if (c.type === 0 && !this.db.getUser(String(c.threadId))?.name) unknown.add(String(c.threadId));
+      for (const sm of c.messages ?? []) { const u = String(sm.uidFrom ?? this.myId); if (u !== this.myId && !this.db.getUser(u)?.name) unknown.add(u); }
+    }
+    await this.fetchUsers([...unknown]);
+    let n = 0; const stickers = [];
     this.db.tx(() => {
-      for (const c of r.conversations ?? []) {
-        if (!c.threadId) continue;
+      for (const c of convs) {
         const key = threadKey(c.type, c.threadId);
         for (const sm of c.messages ?? []) {
-          if (this.db.getMessage(String(sm.msgId))) continue;
-          const view = { msgId: String(sm.msgId), cliMsgId: String(sm.cliMsgId), threadKey: key, from: String(sm.uidFrom ?? this.myId), fromName: this.nameOf(String(sm.uidFrom ?? this.myId)),
-            isSelf: !sm.uidFrom || String(sm.uidFrom) === this.myId, ts: sm.ts, kind: sm.msgType === 1 ? "text" : "unknown", text: sm.content, reactions: [], status: "sent", seenBy: [], undone: false, deleted: false, raw: sm };
+          const ex = this.db.getMessage(String(sm.msgId));
+          if (ex && !ex.raw?._sync && typeof ex.raw?.msgType !== "number") continue; // tin đã nhận live giữ nguyên
+          const m = syncedToMessage(c, sm, this.myId);
+          const view = toMessageView(m, { myId: this.myId, resolveName: (u) => this.nameOf(u), resolveAvatar: (u) => this.avatarOf(u) });
+          if (m.isSelf) { view.fromName = this.me?.name ?? view.fromName; view.status = sm.status === 5 ? "seen" : sm.status === 4 ? "delivered" : "sent"; }
+          if (m._recalled) { view.undone = true; view.text = ""; }
+          if (ex) { view.reactions = ex.reactions ?? []; view.seenBy = ex.seenBy ?? []; }
+          if (view.sticker) stickers.push(view);
           this.db.putMessage(view); n++;
         }
         this.ensureConversation(key, { lastTs: Math.max(c.lastTs ?? 0, this.db.getConversation(key)?.lastTs ?? 0) });
       }
     });
+    this.fillStickers(stickers).then(() => { this.db.tx(() => { for (const v of stickers) this.db.putMessage(v); }); }).catch((e) => this.log.warn("sync stickers", e.message));
     this.emit("event", { kind: "conversations_reset", data: null });
     return { imported: n, errors: r.errors ?? [] };
+  }
+
+  /** getUserInfo theo lô cho danh sách uid chưa có hồ sơ. */
+  async fetchUsers(ids) {
+    for (let i = 0; i < ids.length; i += 50) {
+      try {
+        const r = await this.api.getUserInfo(ids.slice(i, i + 50));
+        for (const [id, p] of Object.entries(r.changed_profiles ?? {})) {
+          const v = userToView(p, this.friendIds?.has(id) ?? false);
+          this.db.putUser(v);
+          const key = threadKey(0, id);
+          if (this.db.getConversation(key)) this.ensureConversation(key, { name: v.name, avatar: v.avatar });
+        }
+      } catch (e) { this.log.warn("fetchUsers", e.message); }
+    }
   }
 
   search(q) {

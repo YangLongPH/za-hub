@@ -218,3 +218,35 @@ export function groupToView(g) {
 export function stickerToView(s) {
   return { id: s.id, cateId: s.cateId, type: s.type, url: s.stickerUrl, webp: s.stickerWebpUrl ?? undefined, sprite: s.stickerSpriteUrl ?? undefined, text: s.text ?? undefined };
 }
+
+// ---------- tin đồng bộ từ điện thoại (syncMessages) ----------
+// msgType số của sync proto → msgType chuỗi của Zalo Web, để đi qua toMessageView như tin live.
+const SYNC_TYPE = {
+  0: "webchat", 3: "chat.photo", 4: "chat.photo", 10: "chat.sticker", 12: "chat.recommended",
+  19: "chat.video.msg", 22: "share.file", 15: "chat.list.action", 20: "chat.list.action",
+  24: "chat.list.action", 36: "webchat", 53: "chat.webcontent",
+};
+
+/** SyncedMessage (zca-js syncMessages) → đối tượng giống zca-js Message để dùng toMessageView. */
+export function syncedToMessage(conv, sm, myId) {
+  const attach = sm.meta?.attachs?.[0];
+  const msgType = SYNC_TYPE[sm.msgType] ?? (attach?.href || attach?.id ? "chat.recommended" : "webchat");
+  const uidFrom = String(sm.uidFrom ?? myId);
+  let content = sm.content ?? "";
+  if (msgType !== "webchat" && msgType !== "chat.webcontent") {
+    content = { ...(attach ?? {}) };
+    if (msgType === "chat.list.action") content.title = content.title || sm.content;
+    if (msgType === "chat.photo" && !content.title && sm.content) content.title = sm.content;
+    if (msgType === "chat.recommended" && !content.description) content.description = sm.content || content.title;
+  } else if (typeof content !== "string") content = String(content);
+  const q = sm.meta?.quote;
+  const data = {
+    msgId: String(sm.msgId), cliMsgId: String(sm.cliMsgId), msgType, uidFrom, idTo: conv.threadId, dName: "",
+    ts: String(sm.ts), status: sm.status, content, ttl: sm.meta?.ttl ?? 0,
+    propertyExt: sm.meta?.property ? { ...sm.meta.property, ext: sm.meta.property.ext ?? "" } : undefined,
+    mentions: (sm.meta?.mentions ?? []).map((m) => ({ uid: String(m.uid), pos: m.pos, len: m.len, type: m.type ?? 0 })),
+    quote: q ? { ownerId: q.ownerId, cliMsgId: q.cliMsgId, globalMsgId: q.globalMsgId, cliMsgType: q.cliMsgType, ts: q.ts, msg: q.msg, attach: q.attach, fromD: q.fromD, ttl: q.ttl ?? 0 } : undefined,
+    _sync: { msgType: sm.msgType, status: sm.status },
+  };
+  return { type: conv.type, threadId: conv.threadId, isSelf: uidFrom === myId, data, _recalled: sm.msgType === 36 };
+}

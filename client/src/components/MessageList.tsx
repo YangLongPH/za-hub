@@ -17,6 +17,8 @@ export default function MessageList({ conv, highlight }: Props) {
   const loadMessages = useStore((s) => s.loadMessages);
   const typing = useStore((s) => s.typing[conv.key]);
   const me = useStore((s) => s.me);
+  const runSync = useStore((s) => s.runSync);
+  const syncing = useStore((s) => s.syncing);
   const ref = useRef<HTMLDivElement>(null);
   const [atBottom, setAtBottom] = useState(true);
   const [newCount, setNewCount] = useState(0);
@@ -99,6 +101,7 @@ export default function MessageList({ conv, highlight }: Props) {
           <div className={styles.emptyThread}>
             <div className={styles.emptyTitle}>Chưa có tin nhắn</div>
             <div>Hãy gửi lời chào tới {conv.name}</div>
+            <div className={styles.emptyHint}>Tin nhắn cũ nằm trên điện thoại. <button className={styles.emptyBtn} disabled={syncing} onClick={() => void runSync()}>{syncing ? "Đang đồng bộ..." : "Đồng bộ tin nhắn"}</button></div>
           </div>
         )}
         {rows.map((r) =>

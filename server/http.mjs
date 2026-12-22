@@ -118,7 +118,13 @@ export function createServer(hub, { dataDir, staticDir, log = console }) {
   }
 
   // proxy media Zalo CDN kèm cookie/UA phiên, cache đĩa
-  async function proxyMedia(url, req, res) {
+  /** Ảnh JXL của Zalo (tin đồng bộ từ điện thoại) → bản JPG cùng đường dẫn, như Zalo Web (toJPGUrl); Chromium không hiện JXL. */
+function toJpgUrl(u) {
+  if (!/\.jxl(\?|$)/.test(u)) return u;
+  return u.replace("/jxl/", "/").replace(/\.jxl(\?|$)/, ".jpg$1");
+}
+
+async function proxyMedia(url, req, res) {
     const hash = crypto.createHash("sha1").update(url).digest("hex");
     const cached = path.join(mediaDir, hash);
     const metaPath = cached + ".json";
@@ -154,7 +160,7 @@ export function createServer(hub, { dataDir, staticDir, log = console }) {
     const url = new URL(req.url, "http://hub");
     const pathname = url.pathname;
     try {
-      if (pathname === "/api/media") { const u = url.searchParams.get("url"); if (!u) return json(res, 400, { error: "url?" }); return await proxyMedia(u, req, res); }
+      if (pathname === "/api/media") { const u = url.searchParams.get("url"); if (!u) return json(res, 400, { error: "url?" }); return await proxyMedia(toJpgUrl(u), req, res); }
       if (req.method === "POST" && /^\/api\/conversations\/[^/]+\/upload\/?$/.test(pathname)) {
         const key = decodeURIComponent(pathname.split("/")[3]);
         const { files, fields } = await readMultipart(req);
