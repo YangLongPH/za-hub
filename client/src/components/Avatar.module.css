@@ -8,3 +8,11 @@
   position: absolute; right: 0; bottom: 0; width: 25%; height: 25%; min-width: 9px; min-height: 9px;
   background: var(--green); border: 2px solid #fff; border-radius: 50%;
 }
+
+/* avatar nhóm ghép từ avatar thành viên */
+.mosaic { border-radius: 50%; overflow: hidden; display: grid; gap: 1px; background: #fff; }
+.tile { width: 100%; height: 100%; object-fit: cover; display: block; min-width: 0; min-height: 0; }
+.m2 { grid-template-columns: 1fr 1fr; }
+.m3 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.m3 .tile:first-child { grid-column: 1 / span 2; }
+.m4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }

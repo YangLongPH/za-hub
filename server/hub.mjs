@@ -52,14 +52,45 @@ export class Hub extends EventEmitter {
     for (let i = 0; i < ids.length; i += 20) {
       const batch = ids.slice(i, i + 20);
       const info = await this.api.getGroupInfo(batch);
+      const views = Object.values(info.gridInfoMap ?? {}).map(groupToView);
+      await this.fillMosaic(views);
       this.db.tx(() => {
-        for (const [gid, g] of Object.entries(info.gridInfoMap ?? {})) {
-          const gv = groupToView(g);
+        for (const gv of views) {
+          const gid = gv.id;
           this.db.putGroup(gv);
           for (const m of gv.members) if (!this.db.getUser(m.id)) this.db.putUser({ id: m.id, name: m.name, zaloName: "", avatar: m.avatar, isFriend: false });
           this.ensureConversation(threadKey(1, gid), { name: gv.name, avatar: gv.avatar });
         }
       });
+    }
+  }
+
+  /** Nhóm không đặt ảnh: lấy avatar ≤4 thành viên đầu (Zalo Web ghép 4 ảnh này làm avatar nhóm). */
+  async fillMosaic(views) {
+    const need = new Map(); // uid -> avatar chưa biết
+    for (const gv of views) {
+      if (gv.avatar) continue;
+      const ids = (gv.members.length ? gv.members.map((m) => m.id) : gv.memberIds).slice(0, 4);
+      for (const id of ids) {
+        const a = gv.members.find((m) => m.id === id)?.avatar || this.db.getUser(id)?.avatar;
+        if (!a) need.set(id, "");
+      }
+    }
+    const ids = [...need.keys()];
+    for (let i = 0; i < ids.length; i += 50) {
+      try {
+        const r = await this.api.getGroupMembersInfo(ids.slice(i, i + 50));
+        for (const p of Object.values(r.profiles ?? {})) {
+          const id = String(p.id);
+          need.set(id, p.avatar || "");
+          if (!this.db.getUser(id)) this.db.putUser({ id, name: p.displayName || p.zaloName, zaloName: p.zaloName, avatar: p.avatar, isFriend: false });
+        }
+      } catch (e) { this.log.warn("mosaic members", e.message); }
+    }
+    for (const gv of views) {
+      if (gv.avatar) { delete gv.avatarMosaic; continue; }
+      const mids = (gv.members.length ? gv.members.map((m) => m.id) : gv.memberIds).slice(0, 4);
+      gv.avatarMosaic = mids.map((id) => gv.members.find((m) => m.id === id)?.avatar || need.get(id) || this.db.getUser(id)?.avatar || "");
     }
   }
 
@@ -128,6 +159,7 @@ export class Hub extends EventEmitter {
     const out = { ...c, lastMsg: last ?? undefined, typing: typing.length ? typing : undefined };
     if (type === 1) out.group = this.db.getGroup(id) ?? undefined;
     else out.user = this.db.getUser(id) ?? undefined;
+    if (out.group?.avatarMosaic && !out.avatar) out.avatarMosaic = out.group.avatarMosaic;
     if (out.user) delete out.user._updatedAt;
     if (out.group) delete out.group._updatedAt;
     return out;
@@ -183,6 +215,7 @@ export class Hub extends EventEmitter {
       }
       gv.members = members;
     }
+    await this.fillMosaic([gv]);
     this.db.putGroup(gv);
     this.ensureConversation(threadKey(1, id), { name: gv.name, avatar: gv.avatar });
     return gv;

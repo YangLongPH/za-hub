@@ -36,7 +36,7 @@ export default function InfoPanel() {
       <div className={styles.title}>{isGroup ? "Thông tin nhóm" : "Thông tin hội thoại"}</div>
       <div className={styles.body}>
         <div className={styles.profile}>
-          <Avatar src={c.avatar} name={c.name} size={64} group={isGroup} />
+          <Avatar src={c.avatar} mosaic={c.avatarMosaic} name={c.name} size={64} group={isGroup} />
           <div className={styles.name}>{c.name} {isGroup && <button className="icon-btn" style={{ width: 24, height: 24 }} onClick={() => { const n = prompt("Tên nhóm mới", c.name); if (n && n !== c.name) api.groupName(c.id, n).catch(err); }}><Pencil size={14} /></button>}</div>
           {!isGroup && c.user?.phone && <div className={styles.sub}>{c.user.phone}</div>}
           {!isGroup && c.user && !c.user.isFriend && (
