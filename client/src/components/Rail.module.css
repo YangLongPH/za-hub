@@ -1,0 +1,17 @@
+.rail {
+  width: 64px; background: var(--rail); display: flex; flex-direction: column; align-items: center;
+  padding: 12px 0 10px; gap: 4px; flex-shrink: 0;
+}
+.avatar { margin-bottom: 14px; border-radius: 50%; outline: 2px solid rgba(255, 255, 255, 0.5); }
+.item {
+  position: relative; width: 48px; height: 48px; border-radius: 8px; color: #fff; display: flex;
+  align-items: center; justify-content: center; opacity: 0.95;
+}
+.item:hover { background: rgba(255, 255, 255, 0.15); }
+.item.active { background: rgba(0, 0, 0, 0.22); }
+.badge {
+  position: absolute; top: 4px; right: 4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
+  background: var(--red); color: #fff; font-size: 11px; font-weight: 600; display: flex; align-items: center;
+  justify-content: center; border: 2px solid var(--rail);
+}
+.spacer { flex: 1; }
