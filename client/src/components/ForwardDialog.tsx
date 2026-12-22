@@ -32,7 +32,7 @@ export default function ForwardDialog() {
             {list.map((c) => (
               <label key={c.key} className={styles.pickItem}>
                 <input type="checkbox" checked={sel.has(c.key)} onChange={() => toggle(c.key)} />
-                <Avatar src={c.avatar} name={c.name} size={32} group={c.type === 1} /><span className="ellipsis">{c.name}</span>
+                <Avatar src={c.avatar} mosaic={c.avatarMosaic} name={c.name} size={32} group={c.type === 1} /><span className="ellipsis">{c.name}</span>
               </label>
             ))}
           </div>

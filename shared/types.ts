@@ -37,6 +37,8 @@ export interface GroupView {
   e2ee: boolean;
   members: GroupMember[];
   setting: Record<string, number>;
+  /** nhóm không đặt ảnh: avatar ≤4 thành viên để client ghép (như Zalo Web) */
+  avatarMosaic?: string[];
 }
 
 export interface Quote {
@@ -101,6 +103,7 @@ export interface Conversation {
   id: string;
   name: string;
   avatar: string;
+  avatarMosaic?: string[];
   lastMsg?: MessageView;
   lastTs: number;
   unread: number;

@@ -26,7 +26,7 @@ export default function ChatView() {
     <section className={styles.chat}>
       <header className={styles.header}>
         <button className={styles.who} onClick={toggleInfo}>
-          <Avatar src={c.avatar} name={c.name} size={48} group={isGroup} online={c.user?.isActive === 1} />
+          <Avatar src={c.avatar} mosaic={c.avatarMosaic} name={c.name} size={48} group={isGroup} online={c.user?.isActive === 1} />
           <div className={styles.whoText}>
             <div className={`${styles.name} ellipsis`}>{c.name}</div>
             <div className={styles.sub}>

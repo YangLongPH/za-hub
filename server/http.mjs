@@ -42,6 +42,8 @@ export function createServer(hub, { dataDir, staticDir, log = console }) {
   });
   on("GET", "/api/groups", () => hub.db.listGroups().map(({ _updatedAt, ...g }) => g));
   on("GET", "/api/groups/:id", (p) => hub.getGroup(p.id));
+  // avatar nhóm: url ảnh đặt riêng, hoặc mosaic ≤4 avatar thành viên khi nhóm không đặt ảnh
+  on("GET", "/api/groups/:id/avatar", async (p) => { const g = await hub.getGroup(p.id); return { url: g?.avatar || null, mosaic: g?.avatar ? [] : (g?.avatarMosaic ?? []) }; });
   on("GET", "/api/users/:id", (p) => hub.getUser(p.id));
   on("GET", "/api/stickers/categories", () => hub.stickerCategories());
   on("GET", "/api/stickers/category/:id", (p) => hub.stickersOfCategory(p.id));

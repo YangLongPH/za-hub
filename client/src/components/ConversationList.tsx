@@ -135,7 +135,7 @@ function Row({ c, active, typing, onClick, onContext }: { c: Conversation; activ
   const preview = c.draft ? <><span className={styles.draft}>Nháp: </span>{c.draft}</> : typing ? <span className={styles.typing}>đang soạn tin...</span> : previewText(c.lastMsg, isGroup);
   return (
     <button className={`${styles.row} ${active ? styles.active : ""}`} onClick={onClick} onContextMenu={onContext}>
-      <Avatar src={c.avatar} name={c.name} size={48} group={isGroup} online={c.user?.isActive === 1} />
+      <Avatar src={c.avatar} mosaic={c.avatarMosaic} name={c.name} size={48} group={isGroup} online={c.user?.isActive === 1} />
       <div className={styles.rowBody}>
         <div className={styles.line1}>
           <span className={`${styles.name} ellipsis`}>{c.name}</span>

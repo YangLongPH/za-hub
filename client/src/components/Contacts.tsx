@@ -93,7 +93,7 @@ function GroupList({ groups, q }: { groups: GroupView[]; q: string }) {
         <div className={styles.count}>Nhóm và cộng đồng ({groups.length}) <span className={styles.sort}>Sắp xếp theo tên <ChevronDown size={14} /></span></div>
         {list.map((g) => (
           <button key={g.id} className={styles.item} onClick={() => openThread(1, g.id, { name: g.name, avatar: g.avatar, group: g })}>
-            <Avatar src={g.avatar} name={g.name} size={44} group />
+            <Avatar src={g.avatar} mosaic={g.avatarMosaic} name={g.name} size={44} group />
             <div>
               <div className={styles.itemName}>{g.name}</div>
               <div className={styles.itemSub}><Users size={12} /> {g.totalMember ?? g.memberIds?.length ?? 0} thành viên</div>
