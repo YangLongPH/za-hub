@@ -53,6 +53,20 @@ l.on("closed", (code, reason) => {
   // 3000 = có phiên Zalo Web khác vừa mở (vd tab chat.zalo.me) → hub bị đá
   console.error("WS Zalo closed", code, reason);
   publish("hub_closed", { code, reason });
+  setTimeout(() => l.start({ retryOnClose: true }), 10_000); // vd bị tab lạ đá → giành lại kết nối
+});
+// Relay nguyên frame (kể cả frame cấp cipher key cmd 1) cho các tab Zalo Web đã cài extension,
+// để mọi tab dùng chung 1 kết nối upstream mà không ai đá ai.
+let keyFrame = null;
+const relays = new Set();
+l.on("connected", () => {
+  keyFrame = null;
+  l.ws.on("message", (data, isBinary) => {
+    if (!isBinary) return;
+    const [version, cmd, subCmd] = [data.readUInt8(0), data.readUInt16LE(1), data.readUInt8(3)];
+    if (version == 1 && cmd == 1 && subCmd == 1) keyFrame = data;
+    for (const c of relays) if (c.readyState === 1) c.send(data, { binary: true });
+  });
 });
 l.start({ retryOnClose: true });
 
@@ -78,6 +92,12 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { ok: true });
     }
     if (url.pathname === "/history") return json(res, 200, history);
+    if (url.pathname === "/session") {
+      // extension lấy phiên để trình duyệt dùng chung cookie/imei/UA với hub (chỉ mở trong tailnet)
+      const ctx = api.getContext();
+      res.setHeader("access-control-allow-origin", "*");
+      return json(res, 200, { imei: ctx.imei, userAgent: ctx.userAgent, cookies: ctx.cookie.toJSON().cookies });
+    }
     const file = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
     const p = path.join(path.resolve("public"), path.normalize(file));
     if (p.startsWith(path.resolve("public")) && fs.existsSync(p)) {
@@ -94,7 +114,23 @@ function json(res, code, body) {
   res.end(JSON.stringify(body));
 }
 
-const wss = new WebSocketServer({ server, path: "/ws" });
+const wss = new WebSocketServer({ noServer: true });
+const zws = new WebSocketServer({ noServer: true });
+server.on("upgrade", (req, socket, head) => {
+  const p = new URL(req.url, "http://hub").pathname;
+  const target = p === "/ws" ? wss : p === "/zws" ? zws : null;
+  if (!target) return socket.destroy();
+  target.handleUpgrade(req, socket, head, (ws) => target.emit("connection", ws, req));
+});
+zws.on("connection", (ws) => {
+  relays.add(ws);
+  if (keyFrame) ws.send(keyFrame, { binary: true });
+  ws.on("message", (data, isBinary) => {
+    // frame client gửi lên (ping, yêu cầu tin cũ...) đi chung kết nối của hub
+    if (l.ws?.readyState === 1) l.ws.send(data, { binary: isBinary });
+  });
+  ws.on("close", () => relays.delete(ws));
+});
 wss.on("connection", (ws) => {
   clients.add(ws);
   ws.send(JSON.stringify({ kind: "history", data: history }));

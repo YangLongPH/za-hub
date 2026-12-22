@@ -15,7 +15,42 @@ Zalo server ──WS (1 kết nối)──> za-hub ──WS/REST (tailscale serv
              <──HTTPS gửi tin──┘
 ```
 
-## Chạy PoC
+## Dùng Zalo Web gốc trên nhiều máy (khuyên dùng)
+
+Giống cách zalo-linux chạy lại app Zalo PC thật: không viết lại client mà chạy chính `chat.zalo.me`,
+chỉ đổi 2 chỗ bằng extension `extension/`:
+
+- Cài cookie + imei + User-Agent của hub vào trình duyệt → Zalo Web coi như đã login, không cần quét QR.
+- Chuyển WebSocket nhận tin (`wss://ws*-msg.chat.zalo.me`) về hub. Hub relay nguyên frame
+  (kể cả frame cấp cipher key) cho mọi tab và chuyển frame của tab lên kết nối duy nhất của nó.
+  Gửi tin, tải ảnh, lịch sử... vẫn đi thẳng HTTPS tới Zalo.
+
+→ UI/UX, tính năng y hệt Zalo Web. Mỗi trình duyệt tự cache tin như bình thường.
+
+Đã kiểm chứng: 2 trình duyệt cùng mở, tin gửi từ nơi khác hiện realtime trên cả 2, gửi từ trình duyệt OK, không ai bị đá.
+
+### Cài đặt
+
+1. Máy hub (luôn bật):
+   ```bash
+   nix develop -c npm install
+   ZA_HUB_HOST=0.0.0.0 nix develop -c npm start   # lần đầu quét QR ở data/qr.png
+   ```
+   `0.0.0.0` an toàn khi firewall chỉ tin cậy `tailscale0` (máy khác vào qua IP Tailscale).
+2. Mỗi máy dùng Zalo (Chrome/Chromium/Neo):
+   - `chrome://extensions` → bật Developer mode → Load unpacked → chọn thư mục `extension/`.
+   - Bấm icon za-hub → Hub URL: máy hub `http://127.0.0.1:8787`, máy khác `http://<IP Tailscale máy hub>:8787` → Lưu & đồng bộ phiên.
+   - Mở `https://chat.zalo.me`. Chrome hỏi quyền truy cập mạng nội bộ → Allow.
+
+### Phiên đăng nhập
+
+- Hub lưu `data/credentials.json` (0600): `imei` (uuid + md5(User-Agent)), `userAgent`, cookie zalo.me
+  (`zpw_sek` là phiên chính, `zpsid`, `zlogin_session`, `__zi`...). Không có mật khẩu.
+- Khởi động lại hub hay test lại đều dùng file này, không quét QR lại.
+- File hết hiệu lực khi đăng xuất phiên Zalo Web trên điện thoại (Quản lý thiết bị). Khi đó xoá file và quét lại.
+- Mở chat.zalo.me ở trình duyệt **không** có extension sẽ đá hub (hub tự giành lại sau 10 giây).
+
+## Chạy PoC (UI tối giản)
 
 ```bash
 nix develop          # node 22
