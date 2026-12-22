@@ -1,0 +1,14 @@
+{
+  "name": "za-hub",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Giữ 1 phiên Zalo Web, fan-out realtime cho nhiều máy",
+  "scripts": {
+    "start": "node hub.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.18.0",
+    "zca-js": "^2.4.0"
+  }
+}
