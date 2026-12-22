@@ -30,3 +30,9 @@
 .draft { color: var(--red); }
 .typing { color: var(--blue); font-style: italic; }
 .meta { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+
+.syncBanner { display: flex; align-items: center; gap: 6px; padding: 6px 12px 6px 16px; background: #e8f3ff; color: var(--text-2); font-size: 12px; }
+.syncLink { background: none; border: 0; color: var(--blue); font-size: 12px; font-weight: 600; cursor: pointer; padding: 0; }
+.syncLink:disabled { color: var(--muted); cursor: default; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

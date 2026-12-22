@@ -15,3 +15,7 @@
   position: absolute; bottom: 16px; right: 24px; background: #fff; box-shadow: var(--shadow); border-radius: 18px;
   padding: 6px 12px; display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--blue); font-weight: 500;
 }
+
+.emptyHint { margin-top: 10px; font-size: 12px; }
+.emptyBtn { background: var(--blue); color: #fff; border: 0; border-radius: 4px; padding: 4px 10px; font-size: 12px; cursor: pointer; margin-left: 4px; }
+.emptyBtn:disabled { background: var(--muted); cursor: default; }

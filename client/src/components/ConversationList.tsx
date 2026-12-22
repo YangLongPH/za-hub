@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Search, UserPlus, Users, ChevronDown, MoreHorizontal, Pin, BellOff, X } from "lucide-react";
+import { Search, UserPlus, Users, ChevronDown, MoreHorizontal, Pin, BellOff, X, RefreshCw } from "lucide-react";
 import { api } from "../api";
 import { useStore } from "../store";
 import type { Conversation, UserView } from "../types";
@@ -94,6 +94,7 @@ export default function ConversationList() {
             <LabelFilter labels={labels} value={label} onChange={setLabel} />
             <button className="icon-btn" style={{ width: 28, height: 28 }}><MoreHorizontal size={16} /></button>
           </div>
+          <SyncBanner />
           <div className={styles.list}>
             {list.length === 0 && <div className="empty">{tab === "unread" ? "Không có tin nhắn chưa đọc" : "Chưa có cuộc trò chuyện nào"}</div>}
             {list.map((c) => (
@@ -104,6 +105,23 @@ export default function ConversationList() {
       )}
       {menu.el}
     </aside>
+  );
+}
+
+/** Banner "Đồng bộ tin nhắn gần đây?" như Zalo Web — ẩn sau khi đồng bộ hoặc bấm đóng. */
+function SyncBanner() {
+  const runSync = useStore((s) => s.runSync);
+  const syncing = useStore((s) => s.syncing);
+  const [hidden, setHidden] = useState(() => { try { return !!localStorage.getItem("zahub_sync_dismissed") || !!localStorage.getItem("zahub_synced"); } catch { return false; } });
+  if (hidden) return null;
+  return (
+    <div className={styles.syncBanner}>
+      <RefreshCw size={14} className={syncing ? styles.spin : ""} />
+      <span>Đồng bộ tin nhắn gần đây?</span>
+      <button className={styles.syncLink} disabled={syncing} onClick={() => void runSync()}>{syncing ? "Đang đồng bộ..." : "Đồng bộ"}</button>
+      <div style={{ flex: 1 }} />
+      <button className="icon-btn" style={{ width: 22, height: 22 }} onClick={() => { setHidden(true); try { localStorage.setItem("zahub_sync_dismissed", "1"); } catch {} }}><X size={14} /></button>
+    </div>
   );
 }
 

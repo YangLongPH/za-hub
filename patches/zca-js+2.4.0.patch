@@ -1,0 +1,108 @@
+diff --git a/node_modules/zca-js/dist/cjs/sync/zproto.cjs b/node_modules/zca-js/dist/cjs/sync/zproto.cjs
+index 85fe6c4..56fe09a 100644
+--- a/node_modules/zca-js/dist/cjs/sync/zproto.cjs
++++ b/node_modules/zca-js/dist/cjs/sync/zproto.cjs
+@@ -16,9 +16,9 @@ const REQUIRED_EXPORTS = [
+     "memory",
+     "__wbindgen_add_to_stack_pointer",
+     "__wbindgen_export_0", // store a thrown JS exception
+-    "__wbindgen_export_1", // free
+-    "__wbindgen_export_2", // malloc
+-    "__wbindgen_export_3", // realloc
++    "__wbindgen_export_1", // malloc  (Zalo build 12/2026 đổi thứ tự: 1=malloc, 2=realloc, 3=free)
++    "__wbindgen_export_2", // realloc
++    "__wbindgen_export_3", // free
+     "zprotoEd25519GenerateKeyPair",
+     "zprotoed25519keypair_publicKey",
+     "zprotoed25519keypair_privateKey",
+@@ -76,7 +76,7 @@ function instantiate(bytes) {
+     const getString = (ptr, len) => textDecoder.decode(memU8().subarray(ptr >>> 0, (ptr >>> 0) + len));
+     let lastLength = 0;
+     const passBytes = (data) => {
+-        const ptr = wasm.__wbindgen_export_2(data.length, 1) >>> 0;
++        const ptr = wasm.__wbindgen_export_1(data.length, 1) >>> 0;
+         memU8().set(data, ptr);
+         lastLength = data.length;
+         return ptr;
+@@ -117,7 +117,7 @@ function instantiate(bytes) {
+                 lastPanic = getString(ptr, len);
+             }
+             finally {
+-                wasm.__wbindgen_export_1(ptr, len, 1);
++                wasm.__wbindgen_export_3(ptr, len, 1);
+             }
+         },
+         __wbg_getRandomValues: (a, b) => handleError(() => {
+@@ -156,6 +156,8 @@ function instantiate(bytes) {
+             takeObject(a);
+         },
+         __wbindgen_string_new: (ptr, len) => addHeapObject(getString(ptr, len)),
++        // Zalo web build 12/2026: libzproto thêm import tạo Error từ chuỗi
++        __wbindgen_error_new: (ptr, len) => addHeapObject(new Error(getString(ptr, len))),
+         __wbindgen_throw: (ptr, len) => {
+             throw new Error(getString(ptr, len));
+         },
+@@ -234,7 +236,8 @@ function instantiate(bytes) {
+                 const p3 = passBytes(ephemeralPrivateKey);
+                 const l3 = lastLength;
+                 // last (ptr, len) pair is an optional string that the web client never passes
+-                wasm.zprotoSync2DecryptMetadata(ret, p0, l0, p1, l1, p2, l2, p3, l3, 0, 0);
++                // Zalo web build 12/2026: thêm tham số bytes tuỳ chọn cuối (web không truyền) → thêm (0, 0)
++                wasm.zprotoSync2DecryptMetadata(ret, p0, l0, p1, l1, p2, l2, p3, l3, 0, 0, 0, 0);
+             });
+             try {
+                 return {
+diff --git a/node_modules/zca-js/dist/sync/zproto.js b/node_modules/zca-js/dist/sync/zproto.js
+index 23ff33e..3af6b44 100644
+--- a/node_modules/zca-js/dist/sync/zproto.js
++++ b/node_modules/zca-js/dist/sync/zproto.js
+@@ -13,9 +13,9 @@ const REQUIRED_EXPORTS = [
+     "memory",
+     "__wbindgen_add_to_stack_pointer",
+     "__wbindgen_export_0", // store a thrown JS exception
+-    "__wbindgen_export_1", // free
+-    "__wbindgen_export_2", // malloc
+-    "__wbindgen_export_3", // realloc
++    "__wbindgen_export_1", // malloc  (Zalo build 12/2026 đổi thứ tự: 1=malloc, 2=realloc, 3=free)
++    "__wbindgen_export_2", // realloc
++    "__wbindgen_export_3", // free
+     "zprotoEd25519GenerateKeyPair",
+     "zprotoed25519keypair_publicKey",
+     "zprotoed25519keypair_privateKey",
+@@ -73,7 +73,7 @@ function instantiate(bytes) {
+     const getString = (ptr, len) => textDecoder.decode(memU8().subarray(ptr >>> 0, (ptr >>> 0) + len));
+     let lastLength = 0;
+     const passBytes = (data) => {
+-        const ptr = wasm.__wbindgen_export_2(data.length, 1) >>> 0;
++        const ptr = wasm.__wbindgen_export_1(data.length, 1) >>> 0;
+         memU8().set(data, ptr);
+         lastLength = data.length;
+         return ptr;
+@@ -114,7 +114,7 @@ function instantiate(bytes) {
+                 lastPanic = getString(ptr, len);
+             }
+             finally {
+-                wasm.__wbindgen_export_1(ptr, len, 1);
++                wasm.__wbindgen_export_3(ptr, len, 1);
+             }
+         },
+         __wbg_getRandomValues: (a, b) => handleError(() => {
+@@ -153,6 +153,8 @@ function instantiate(bytes) {
+             takeObject(a);
+         },
+         __wbindgen_string_new: (ptr, len) => addHeapObject(getString(ptr, len)),
++        // Zalo web build 12/2026: libzproto thêm import tạo Error từ chuỗi
++        __wbindgen_error_new: (ptr, len) => addHeapObject(new Error(getString(ptr, len))),
+         __wbindgen_throw: (ptr, len) => {
+             throw new Error(getString(ptr, len));
+         },
+@@ -231,7 +233,8 @@ function instantiate(bytes) {
+                 const p3 = passBytes(ephemeralPrivateKey);
+                 const l3 = lastLength;
+                 // last (ptr, len) pair is an optional string that the web client never passes
+-                wasm.zprotoSync2DecryptMetadata(ret, p0, l0, p1, l1, p2, l2, p3, l3, 0, 0);
++                // Zalo web build 12/2026: thêm tham số bytes tuỳ chọn cuối (web không truyền) → thêm (0, 0)
++                wasm.zprotoSync2DecryptMetadata(ret, p0, l0, p1, l1, p2, l2, p3, l3, 0, 0, 0, 0);
+             });
+             try {
+                 return {
