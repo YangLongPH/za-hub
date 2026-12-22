@@ -121,7 +121,7 @@ export function createServer(hub, { dataDir, staticDir, log = console }) {
   /** Ảnh JXL của Zalo (tin đồng bộ từ điện thoại) → bản JPG cùng đường dẫn, như Zalo Web (toJPGUrl); Chromium không hiện JXL. */
 function toJpgUrl(u) {
   if (!/\.jxl(\?|$)/.test(u)) return u;
-  return u.replace("/jxl/", "/").replace(/\.jxl(\?|$)/, ".jpg$1");
+  return u.replace("/jxl/", "/jpg/").replace(/\.jxl(\?|$)/, ".jpg$1");
 }
 
 async function proxyMedia(url, req, res) {
