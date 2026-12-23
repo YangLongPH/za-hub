@@ -111,7 +111,7 @@ export interface Conversation {
   muted: boolean;
   hidden: boolean;
   labels: number[];
-  draft?: string;
+  draft?: string | null;   // null = hub đã xoá nháp (JSON bỏ undefined nên client sẽ giữ nháp cũ)
   typing?: TypingInfo[];
   group?: GroupView;
   user?: UserView;

@@ -126,6 +126,6 @@ function rowToConv(r) {
   return {
     ...JSON.parse(r.json),
     key: r.key, type: r.type, id: r.id, name: r.name, avatar: r.avatar, lastTs: r.lastTs, unread: r.unread,
-    pinned: !!r.pinned, muted: !!r.muted, hidden: !!r.hidden, labels: JSON.parse(r.labels), draft: r.draft ?? undefined,
+    pinned: !!r.pinned, muted: !!r.muted, hidden: !!r.hidden, labels: JSON.parse(r.labels), draft: r.draft ?? null,
   };
 }
