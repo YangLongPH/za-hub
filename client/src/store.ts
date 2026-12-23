@@ -28,7 +28,9 @@ interface State {
   infoOpen: boolean;
   lightbox: Lightbox | null;
   quote: MessageView | null;
-  forwardMsg: MessageView | null;
+  forwardMsg: MessageView[] | null;
+  /** chế độ chọn nhiều tin: null = tắt; Set msgId đang chọn */
+  selected: Set<string> | null;
   toast: string | null;
   syncStatus: string | null;
   syncing: boolean;
@@ -52,7 +54,9 @@ interface State {
   toggleInfo: () => void;
   setLightbox: (l: Lightbox | null) => void;
   setQuote: (m: MessageView | null) => void;
-  setForward: (m: MessageView | null) => void;
+  setForward: (m: MessageView | MessageView[] | null) => void;
+  setSelecting: (on: boolean) => void;
+  toggleSelected: (msgId: string) => void;
   showToast: (t: string | null) => void;
   setSync: (s: string | null) => void;
   markSeen: (key: ThreadKey) => void;
@@ -79,6 +83,7 @@ export const useStore = create<State>((set, get) => ({
   lightbox: null,
   quote: null,
   forwardMsg: null,
+  selected: null,
   toast: null,
   syncStatus: null,
   syncing: false,
@@ -102,7 +107,7 @@ export const useStore = create<State>((set, get) => ({
   },
 
   select: (key) => {
-    set({ current: key, quote: null, page: "chat" });
+    set({ current: key, quote: null, page: "chat", selected: null });
     if (key) {
       const t = get().messages[key];
       if (!t?.loaded) void get().loadMessages(key);
@@ -191,7 +196,9 @@ export const useStore = create<State>((set, get) => ({
   toggleInfo: () => set({ infoOpen: !get().infoOpen }),
   setLightbox: (lightbox) => set({ lightbox }),
   setQuote: (quote) => set({ quote }),
-  setForward: (forwardMsg) => set({ forwardMsg }),
+  setForward: (m) => set({ forwardMsg: m == null ? null : Array.isArray(m) ? m : [m] }),
+  setSelecting: (on) => set({ selected: on ? new Set() : null }),
+  toggleSelected: (msgId) => { const s = new Set(get().selected ?? []); s.has(msgId) ? s.delete(msgId) : s.add(msgId); set({ selected: s }); },
   showToast: (toast) => { set({ toast }); if (toast) setTimeout(() => get().toast === toast && set({ toast: null }), 2500); },
   setSync: (syncStatus) => set({ syncStatus }),
   // "Đồng bộ tin nhắn" từ điện thoại (như Zalo Web); xong thì nạp lại hội thoại + thread đang mở

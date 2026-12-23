@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Search, PanelRight, Users, Bell, BellOff, Pin } from "lucide-react";
+import { Search, PanelRight, Users, Bell, BellOff, Pin, Forward, Trash2, X } from "lucide-react";
+import { api } from "../api";
 import { useCurrent, useStore } from "../store";
 import MessageList from "./MessageList";
 import Composer from "./Composer";
@@ -15,6 +16,9 @@ export default function ChatView() {
   const typing = useStore((s) => (c ? s.typing[c.key] : undefined));
   const [searchOpen, setSearchOpen] = useState(false);
   const [q, setQ] = useState("");
+  const selected = useStore((s) => s.selected);
+  const thread = useStore((s) => (c ? s.messages[c.key] : undefined));
+  const showToast = useStore((s) => s.showToast);
 
   if (!c) return <Welcome />;
   const isGroup = c.type === 1;
@@ -42,7 +46,7 @@ export default function ChatView() {
         </button>
         <div className={styles.actions}>
           <button className={`icon-btn ${searchOpen ? "active" : ""}`} title="Tìm tin nhắn" onClick={() => setSearchOpen(!searchOpen)}><Search size={20} /></button>
-          <button className="icon-btn" title={c.muted ? "Bật thông báo" : "Tắt thông báo"}>{c.muted ? <BellOff size={20} /> : <Bell size={20} />}</button>
+          <button className="icon-btn" title={c.muted ? "Bật thông báo" : "Tắt thông báo"} onClick={() => api.mute(c.key, !c.muted).catch((e) => showToast(e.message))}>{c.muted ? <BellOff size={20} /> : <Bell size={20} />}</button>
           <button className={`icon-btn ${infoOpen ? "active" : ""}`} title="Thông tin hội thoại" onClick={toggleInfo}><PanelRight size={20} /></button>
         </div>
       </header>
@@ -56,7 +60,26 @@ export default function ChatView() {
         </div>
       )}
       <MessageList conv={c} highlight={q} />
-      <Composer conv={c} />
+      {selected ? <SelectBar count={selected.size} onForward={() => {
+        const list = (thread?.list ?? []).filter((m) => selected.has(m.msgId) && !m.undone);
+        if (list.length) useStore.getState().setForward(list);
+      }} onDelete={async () => {
+        if (!confirm(`Xoá ${selected.size} tin nhắn chỉ ở phía bạn?`)) return;
+        try { for (const id of selected) await api.deleteMessage(id); showToast(`Đã xoá ${selected.size} tin`); } catch (e) { showToast((e as Error).message); }
+        useStore.getState().setSelecting(false);
+      }} onCancel={() => useStore.getState().setSelecting(false)} /> : <Composer conv={c} />}
     </section>
+  );
+}
+
+/** Thanh thao tác khi đang chọn nhiều tin (thay chỗ composer, như Zalo Web). */
+function SelectBar({ count, onForward, onDelete, onCancel }: { count: number; onForward: () => void; onDelete: () => void; onCancel: () => void }) {
+  return (
+    <div className={styles.selectBar}>
+      <span className={styles.selectCount}>Đã chọn {count} tin nhắn</span>
+      <button className="btn" disabled={!count} onClick={onForward}><Forward size={16} /> Chuyển tiếp</button>
+      <button className="btn" disabled={!count} onClick={onDelete} style={{ color: "var(--red)" }}><Trash2 size={16} /> Xoá ở phía tôi</button>
+      <button className="icon-btn" title="Huỷ chọn" onClick={onCancel}><X size={18} /></button>
+    </div>
   );
 }

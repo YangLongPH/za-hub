@@ -1,5 +1,5 @@
 import { memo, useState } from "react";
-import { Reply, Forward, Copy, Undo2, Trash2, Download, Play, MapPin, ThumbsUp, Check, CheckCheck } from "lucide-react";
+import { Reply, Forward, Copy, Undo2, Trash2, Download, Play, MapPin, ThumbsUp, Check, CheckCheck, CheckSquare } from "lucide-react";
 import { api, mediaUrl } from "../api";
 import { useStore } from "../store";
 import type { Conversation, MessageView } from "../types";
@@ -19,7 +19,11 @@ function MessageItem({ m, conv, first, last, showStatus, meId }: Props) {
   const setLightbox = useStore((s) => s.setLightbox);
   const showToast = useStore((s) => s.showToast);
   const [reactOpen, setReactOpen] = useState(false);
+  const selected = useStore((s) => s.selected);
+  const toggleSelected = useStore((s) => s.toggleSelected);
+  const setSelecting = useStore((s) => s.setSelecting);
   const isGroup = conv.type === 1;
+  const selecting = selected != null;
 
   if (m.kind === "system") {
     return <div className={styles.system}><span>{m.text}</span></div>;
@@ -37,6 +41,7 @@ function MessageItem({ m, conv, first, last, showStatus, meId }: Props) {
       { label: "Chuyển tiếp", icon: <Forward size={16} />, onClick: () => setForward(m), disabled: m.undone },
       ...(m.text ? [{ label: "Copy tin nhắn", icon: <Copy size={16} />, onClick: () => void copyText(m.text ?? "").then((ok) => showToast(ok ? "Đã sao chép" : "Không sao chép được")) }] : []),
       ...(m.media?.url ? [{ label: "Tải xuống", icon: <Download size={16} />, onClick: () => window.open(mediaUrl(m.media!.url), "_blank") }] : []),
+      { label: "Chọn nhiều tin nhắn", icon: <CheckSquare size={16} />, onClick: () => { setSelecting(true); toggleSelected(m.msgId); } },
       { sep: true, label: "" },
       ...(m.isSelf && !m.undone ? [{ label: "Thu hồi", icon: <Undo2 size={16} />, onClick: () => api.undo(m.msgId).catch((e) => showToast(e.message)) }] : []),
       { label: "Xoá chỉ ở phía tôi", icon: <Trash2 size={16} />, danger: true, onClick: () => api.deleteMessage(m.msgId).catch((e) => showToast(e.message)) },
@@ -48,7 +53,11 @@ function MessageItem({ m, conv, first, last, showStatus, meId }: Props) {
   const showName = isGroup && !m.isSelf && first;
 
   return (
-    <div className={`${styles.row} ${m.isSelf ? styles.self : ""} ${first ? styles.first : ""} ${last ? styles.last : ""}`}>
+    <div
+      className={`${styles.row} ${m.isSelf ? styles.self : ""} ${first ? styles.first : ""} ${last ? styles.last : ""} ${selecting ? styles.selecting : ""} ${selected?.has(m.msgId) ? styles.selectedRow : ""}`}
+      onClick={selecting ? () => toggleSelected(m.msgId) : undefined}
+    >
+      {selecting && <input type="checkbox" className={styles.selectBox} checked={!!selected?.has(m.msgId)} readOnly />}
       <div className={styles.avatarCol}>
         {!m.isSelf && first ? <Avatar src={senderAvatar(m, conv)} name={m.fromName} size={40} /> : null}
       </div>

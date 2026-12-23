@@ -30,3 +30,15 @@
 }
 .mentionItem { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 12px; text-align: left; font-size: 13px; }
 .mentionItem:hover, .mentionActive { background: var(--hover); }
+
+/* thanh định dạng văn bản */
+.fmtBar { display: flex; align-items: center; gap: 2px; padding: 2px 10px 6px; border-bottom: 1px solid var(--border); }
+.fmtSep { width: 1px; height: 18px; background: var(--border); margin: 0 6px; }
+.fmtColor { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--panel); box-shadow: 0 0 0 1px var(--border); margin: 0 2px; cursor: pointer; }
+.fmtTxt { background: none; border: 0; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text); padding: 2px 6px; border-radius: 4px; }
+.fmtTxt:hover { background: var(--hover); }
+.fmtHint { margin-left: auto; font-size: 11px; color: var(--muted); }
+/* tin nhắn nhanh */
+.quickHead { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--muted); padding: 6px 10px 4px; }
+.quickEmpty { font-size: 12px; color: var(--muted); padding: 6px 10px 10px; }
+.quickKw { font-size: 12px; color: var(--blue); min-width: 70px; }

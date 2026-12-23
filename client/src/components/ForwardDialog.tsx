@@ -8,7 +8,8 @@ import Avatar from "./Avatar";
 import styles from "./Contacts.module.css";
 
 export default function ForwardDialog() {
-  const m = useStore((s) => s.forwardMsg)!;
+  const msgs = useStore((s) => s.forwardMsg)!;
+  const m = msgs[0];
   const order = useStore((s) => s.order);
   const conversations = useStore((s) => s.conversations);
   const showToast = useStore((s) => s.showToast);
@@ -20,7 +21,12 @@ export default function ForwardDialog() {
   const toggle = (k: ThreadKey) => { const s = new Set(sel); s.has(k) ? s.delete(k) : s.add(k); setSel(s); };
   const send = async () => {
     setBusy(true);
-    try { await api.forward(m.msgId, [...sel]); showToast("Đã chuyển tiếp"); close(); } catch (e) { showToast((e as Error).message); } finally { setBusy(false); }
+    try {
+      for (const x of msgs) await api.forward(x.msgId, [...sel]);   // theo thứ tự thời gian để bên nhận đọc đúng mạch
+      showToast(msgs.length > 1 ? `Đã chuyển tiếp ${msgs.length} tin` : "Đã chuyển tiếp");
+      useStore.getState().setSelecting(false);
+      close();
+    } catch (e) { showToast((e as Error).message); } finally { setBusy(false); }
   };
   return (
     <div className="modal-backdrop" onClick={close}>
@@ -36,8 +42,8 @@ export default function ForwardDialog() {
               </label>
             ))}
           </div>
-          <div style={{ marginTop: 10, fontSize: 12, color: "var(--muted)" }}>Chia sẻ tin nhắn</div>
-          <div style={{ fontSize: 13, background: "var(--hover)", padding: 8, borderRadius: 6, marginTop: 4 }} className="ellipsis">{previewText(m)}</div>
+          <div style={{ marginTop: 10, fontSize: 12, color: "var(--muted)" }}>{msgs.length > 1 ? `Chia sẻ ${msgs.length} tin nhắn` : "Chia sẻ tin nhắn"}</div>
+          <div style={{ fontSize: 13, background: "var(--hover)", padding: 8, borderRadius: 6, marginTop: 4 }} className="ellipsis">{previewText(m)}{msgs.length > 1 ? ` … (+${msgs.length - 1})` : ""}</div>
         </div>
         <div className="modal-foot">
           <button className="btn" onClick={close}>Huỷ</button>

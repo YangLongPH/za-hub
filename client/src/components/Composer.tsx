@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Smile, Image, Paperclip, Contact, Type, ThumbsUp, X, Send, Sticker as StickerIcon, Zap } from "lucide-react";
-import { api } from "../api";
+import { Smile, Image, Paperclip, Contact, Type, ThumbsUp, X, Send, Sticker as StickerIcon, Zap, Bold, Italic, Underline, Strikethrough, Plus, Trash2 } from "lucide-react";
+import { api, type QuickMessage } from "../api";
 import { useStore } from "../store";
 import type { Conversation, Mention } from "../types";
-import { debounce, matchText, throttle } from "../util";
+import { debounce, matchText, parseMarkup, throttle } from "../util";
 import Avatar from "./Avatar";
 import StickerPicker from "./StickerPicker";
 import EmojiPicker from "./EmojiPicker";
+import PickUsersDialog from "./PickUsersDialog";
 import styles from "./Composer.module.css";
 
 interface Props { conv: Conversation }
@@ -28,7 +29,19 @@ export default function Composer({ conv }: Props) {
   const [mentionIdx, setMentionIdx] = useState(0);
   const [mentions, setMentions] = useState<{ tag: MentionTag; pos: number }[]>([]);
   const [drag, setDrag] = useState(false);
+  const [fmtBar, setFmtBar] = useState(false);
+  const [cardDlg, setCardDlg] = useState(false);
+  const [quick, setQuick] = useState<QuickMessage[] | null>(null);   // null = chưa tải
+  const [quickOpen, setQuickOpen] = useState(false);
   const isGroup = conv.type === 1;
+  // gõ "/" đầu dòng → gợi ý tin nhắn nhanh theo keyword
+  const slashQ = text.startsWith("/") && !text.includes("\n") ? text.slice(1) : null;
+  const quickList = useMemo(() => {
+    if (!quick) return [];
+    const q = (quickOpen ? "" : slashQ ?? "").toLowerCase();
+    return quick.filter((m) => !q || m.keyword.toLowerCase().includes(q) || m.message.title.toLowerCase().includes(q)).slice(0, 10);
+  }, [quick, slashQ, quickOpen]);
+  useEffect(() => { if ((slashQ != null || quickOpen) && quick == null) api.quickList().then(setQuick).catch(() => setQuick([])); }, [slashQ, quickOpen, quick]);
 
   // nháp đồng bộ qua hub
   const saveDraft = useMemo(() => debounce((t: string) => { void api.draft(conv.key, t).catch(() => {}); }, 600), [conv.key]);
@@ -108,7 +121,8 @@ export default function Composer({ conv }: Props) {
         res?.forEach?.(addMessage);
         setText("");
       } else {
-        const body = { text: t, mentions: isGroup ? buildMentions(t) : undefined, quote: quote ? { msgId: quote.msgId } : undefined };
+        const parsed = parseMarkup(t);
+        const body = { text: parsed.text, styles: parsed.styles.length ? parsed.styles : undefined, mentions: isGroup ? buildMentions(parsed.text) : undefined, quote: quote ? { msgId: quote.msgId } : undefined };
         setText("");
         setMentions([]);
         setQuote(null);
@@ -131,8 +145,44 @@ export default function Composer({ conv }: Props) {
       if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); pickMention(mentionList[mentionIdx]); return; }
       if (e.key === "Escape") { setMentionQ(null); return; }
     }
+    if (slashQ != null && quickList.length && e.key === "Enter" && !e.shiftKey) { e.preventDefault(); pickQuick(quickList[0]); return; }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      const k = e.key.toLowerCase();
+      if (k === "b") { e.preventDefault(); wrapSel("*"); return; }
+      if (k === "i") { e.preventDefault(); wrapSel("_"); return; }
+      if (k === "u") { e.preventDefault(); wrapSel("__"); return; }
+    }
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); }
     if (e.key === "Escape" && quote) setQuote(null);
+  };
+
+  /** bọc đoạn đang bôi đen bằng marker định dạng (xem parseMarkup); không bôi đen → chèn cặp marker rồi đặt con trỏ vào giữa */
+  const wrapSel = (open: string, close = open) => {
+    const el = ta.current;
+    if (!el) return;
+    const a = el.selectionStart ?? text.length, b = el.selectionEnd ?? a;
+    const nv = text.slice(0, a) + open + text.slice(a, b) + close + text.slice(b);
+    setText(nv); saveDraft(nv);
+    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(a + open.length, b + open.length); resize(); });
+  };
+  const pickQuick = (m: QuickMessage) => {
+    const nv = slashQ != null ? m.message.title : text + m.message.title;
+    setText(nv); saveDraft(nv); setQuickOpen(false);
+    requestAnimationFrame(() => { ta.current?.focus(); resize(); });
+  };
+  const addQuick = async () => {
+    const title = text.trim() || prompt("Nội dung tin nhắn nhanh") || "";
+    if (!title) return;
+    const keyword = prompt("Từ khoá (gõ /từ-khoá để chèn)", title.split(/\s+/)[0].toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""));
+    if (!keyword) return;
+    try { const item = await api.quickAdd(keyword, title); setQuick([...(quick ?? []), item]); showToast("Đã thêm tin nhắn nhanh"); }
+    catch (e) { const msg = (e as Error).message; showToast(/Item size/i.test(msg) ? "Zalo giới hạn số tin nhắn nhanh của tài khoản (xoá bớt để thêm mới)" : msg); }
+  };
+  const removeQuick = async (m: QuickMessage) => {
+    try { await api.quickRemove(m.id); setQuick((quick ?? []).filter((x) => x.id !== m.id)); } catch (e) { showToast((e as Error).message); }
+  };
+  const sendCard = async (ids: string[]) => {
+    try { await api.sendCard(conv.key, ids[0]); showToast("Đã gửi danh thiếp"); } catch (e) { showToast(`Gửi danh thiếp lỗi: ${(e as Error).message}`); }
   };
 
   const addFiles = (list: FileList | File[] | null) => {
@@ -174,10 +224,27 @@ export default function Composer({ conv }: Props) {
         <button className={`icon-btn ${picker === "sticker" ? "active" : ""}`} title="Sticker" onClick={() => setPicker(picker === "sticker" ? null : "sticker")}><StickerIcon size={20} /></button>
         <label className="icon-btn" title="Gửi hình ảnh"><Image size={20} /><input type="file" accept="image/*,video/*" multiple hidden onChange={(e) => addFiles(e.target.files)} /></label>
         <label className="icon-btn" title="Đính kèm file"><Paperclip size={20} /><input type="file" multiple hidden onChange={(e) => addFiles(e.target.files)} /></label>
-        <button className="icon-btn" title="Gửi danh thiếp" onClick={() => showToast("Gửi danh thiếp: chưa hỗ trợ")}><Contact size={20} /></button>
-        <button className="icon-btn" title="Định dạng văn bản" onClick={() => showToast("Định dạng: chưa hỗ trợ")}><Type size={20} /></button>
-        <button className="icon-btn" title="Tin nhắn nhanh" onClick={() => showToast("Tin nhắn nhanh: chưa hỗ trợ")}><Zap size={20} /></button>
+        <button className="icon-btn" title="Gửi danh thiếp" onClick={() => setCardDlg(true)}><Contact size={20} /></button>
+        <button className={`icon-btn ${fmtBar ? "active" : ""}`} title="Định dạng văn bản" onClick={() => setFmtBar(!fmtBar)}><Type size={20} /></button>
+        <button className={`icon-btn ${quickOpen ? "active" : ""}`} title="Tin nhắn nhanh" onClick={() => setQuickOpen(!quickOpen)}><Zap size={20} /></button>
       </div>
+
+      {fmtBar && (
+        <div className={styles.fmtBar}>
+          <button className="icon-btn" title="Đậm (Ctrl+B)" onMouseDown={(e) => { e.preventDefault(); wrapSel("*"); }}><Bold size={16} /></button>
+          <button className="icon-btn" title="Nghiêng (Ctrl+I)" onMouseDown={(e) => { e.preventDefault(); wrapSel("_"); }}><Italic size={16} /></button>
+          <button className="icon-btn" title="Gạch chân (Ctrl+U)" onMouseDown={(e) => { e.preventDefault(); wrapSel("__"); }}><Underline size={16} /></button>
+          <button className="icon-btn" title="Gạch ngang" onMouseDown={(e) => { e.preventDefault(); wrapSel("~"); }}><Strikethrough size={16} /></button>
+          <span className={styles.fmtSep} />
+          {([["red", "#db342e"], ["orange", "#f27806"], ["yellow", "#f7b503"], ["green", "#15a85f"]] as const).map(([k, c]) => (
+            <button key={k} className={styles.fmtColor} style={{ background: c }} title={`Màu ${k}`} onMouseDown={(e) => { e.preventDefault(); wrapSel(`{${k}:`, "}"); }} />
+          ))}
+          <span className={styles.fmtSep} />
+          <button className={styles.fmtTxt} title="Chữ to" onMouseDown={(e) => { e.preventDefault(); wrapSel("{big:", "}"); }}>A+</button>
+          <button className={styles.fmtTxt} title="Chữ nhỏ" onMouseDown={(e) => { e.preventDefault(); wrapSel("{small:", "}"); }}>A-</button>
+          <span className={styles.fmtHint}>*đậm* _nghiêng_ __gạch chân__ ~gạch ngang~</span>
+        </div>
+      )}
 
       {quote && (
         <div className={styles.quoteBar}>
@@ -226,6 +293,21 @@ export default function Composer({ conv }: Props) {
         </div>
       )}
 
+      {(quickOpen || (slashQ != null && quickList.length > 0)) && (
+        <div className={styles.mentionPop}>
+          <div className={styles.quickHead}>Tin nhắn nhanh <button className="icon-btn" style={{ width: 24, height: 24 }} title="Thêm từ nội dung đang gõ" onMouseDown={(e) => { e.preventDefault(); void addQuick(); }}><Plus size={14} /></button></div>
+          {quick == null && <div className="spinner" />}
+          {quick != null && quickList.length === 0 && <div className={styles.quickEmpty}>Chưa có tin nhắn nhanh. Gõ nội dung rồi bấm +.</div>}
+          {quickList.map((m) => (
+            <div key={m.id} className={styles.mentionItem} onMouseDown={(e) => { e.preventDefault(); pickQuick(m); }}>
+              <span className={styles.quickKw}>/{m.keyword}</span>
+              <span className="ellipsis" style={{ flex: 1 }}>{m.message.title}</span>
+              <button className="icon-btn" style={{ width: 24, height: 24 }} title="Xoá" onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); void removeQuick(m); }}><Trash2 size={13} /></button>
+            </div>
+          ))}
+        </div>
+      )}
+      {cardDlg && <PickUsersDialog title="Gửi danh thiếp" okLabel="Gửi" single onOk={sendCard} onClose={() => setCardDlg(false)} />}
       {picker === "sticker" && <StickerPicker onPick={sendSticker} onClose={() => setPicker(null)} />}
       {picker === "emoji" && <EmojiPicker onPick={insertEmoji} onClose={() => setPicker(null)} />}
       {drag && <div className={styles.dropHint}>Thả file để gửi</div>}

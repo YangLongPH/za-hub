@@ -10,8 +10,8 @@ Ký hiệu: **Có** = đã làm; **zca-js có, hub chưa** = chỉ cần nối A
 ## Tin nhắn (menu chuột phải tin: Trả lời, Chuyển tiếp, Sao chép, Thu hồi, Xoá chỉ ở phía tôi, Ghim, Đánh dấu, Chọn nhiều, Nhắc hẹn, Dịch, Lưu vào Cloud, Xem chi tiết)
 
 - Trả lời (quote), Chuyển tiếp, Sao chép, Thu hồi (`message/undo`), Xoá phía tôi (`message/delete`), Reaction — **Có**.
-- Định dạng tin nhắn (đậm/nghiêng/gạch/màu, `styles`) — server nhận `styles`, composer chưa có nút. **zca-js có, hub chưa** (UI).
-- Thu hồi nhiều / xoá nhiều (`multi_undo`, Chọn nhiều tin nhắn) — **Thiếu lib** (zca-js chỉ undo từng tin; làm vòng lặp cũng được).
+- Định dạng tin nhắn (đậm/nghiêng/gạch/màu/cỡ chữ) — **Có** (thanh định dạng + markup `*đậm* _nghiêng_ __gạch chân__ ~gạch ngang~ {red:..} {big:..}`, Ctrl+B/I/U; echo `action: rtf` map lại styles).
+- Chọn nhiều tin nhắn → chuyển tiếp / xoá phía tôi — **Có** (lặp từng tin). Thu hồi nhiều (`multi_undo`) — **Thiếu lib**.
 - Ghim tin nhắn (`board/pin`, `board/pinv2`, `board/unpin`), bảng tin nhóm (ghi chú `board/topic`, nhắc hẹn `board/listReminder`, bình chọn `poll/*`) —
   zca-js có `createNote/editNote`, `createReminder/getListReminder`, `createPoll/votePoll/getPollDetail/lockPoll`, `getListBoard`. **zca-js có, hub chưa**.
 - Đánh dấu tin quan trọng / khẩn cấp (`urgency`, `message/fetchImportant`) — gửi với `urgency` server nhận; danh sách tin quan trọng **Thiếu lib**.
@@ -20,11 +20,11 @@ Ký hiệu: **Có** = đã làm; **zca-js có, hub chưa** = chỉ cần nối A
 - Xem chi tiết (người đã xem/nhận) — `seenBy` nhóm **Có** (InfoPanel chưa hiển thị danh sách đầy đủ).
 - Tin nhắn thoại (`message/voice/upload`, `sendVoice`) — **zca-js có, hub chưa** (cần ghi âm + encode mp3/aac trên client).
 - Video (`sendVideo`), ảnh gốc (`photo_original`) — `uploadAttachment` xử lý video **Có**; ảnh gốc HD **Thiếu lib**.
-- Danh thiếp (`sendCard`), thẻ ngân hàng (`sendBankCard`) — **zca-js có, hub chưa**.
-- Link preview (`parseLink`, `sendLink`) — server map `chat.recommended` để hiển thị **Có**; gửi link kèm preview **zca-js có, hub chưa**.
+- Danh thiếp (`sendCard`) — **Có** (nút Gửi danh thiếp → chọn bạn). Thẻ ngân hàng (`sendBankCard`) — **zca-js có, hub chưa**.
+- Link preview (`parseLink`, `sendLink`) — **Có** (tin chỉ là 1 URL → gửi dạng link card như Zalo Web; lỗi thì gửi text).
 - GIF Giphy/Tenor (`message/giphy/*`, `message/gif`) — **zca-js có, hub chưa** (picker).
 - Sticker: danh mục, tìm kiếm, gửi — **Có**; sticker gợi ý theo từ khoá (`sticker/suggest`) **zca-js có, hub chưa**.
-- Tin nhắn nhanh (`quickmessage/*`) — **zca-js có, hub chưa**.
+- Tin nhắn nhanh (`quickmessage/*`) — **Có** (nút ⚡ hoặc gõ `/từ-khoá`, thêm/xoá; Zalo giới hạn số lượng với tài khoản thường, lỗi 821).
 - Trả lời tự động (`autoreply/*`) — **zca-js có, hub chưa**.
 - Tự động xoá tin (`conv/autodelete`) — **zca-js có, hub chưa**.
 - Chặn chia sẻ (`conv/blocksharing`) — **Thiếu lib** (zBusiness).
@@ -41,9 +41,9 @@ Ký hiệu: **Có** = đã làm; **zca-js có, hub chưa** = chỉ cần nối A
 
 ## Nhóm / cộng đồng
 
-- Tạo nhóm, đổi tên, thêm/mời thành viên, mời ra, rời nhóm, giải tán, phó nhóm, cài đặt nhóm — **Có** (route) — UI chỉ có một phần (thêm thành viên chưa có UI).
-- Đổi ảnh nhóm (`changeGroupAvatar`), đổi trưởng nhóm (`changeGroupOwner`), link tham gia (`enableGroupLink/disableGroupLink/getGroupLinkDetail/joinGroupLink`),
-  duyệt thành viên (`getPendingGroupMembers/reviewPendingMemberRequest`), chặn thành viên (`addGroupBlockedMember`), hộp lời mời (`getGroupInviteBoxList/joinGroupInviteBox`),
+- Tạo nhóm, đổi tên, thêm thành viên, mời ra, rời nhóm, giải tán, phó nhóm, cài đặt nhóm — **Có** (UI: nút Thêm thành viên, chuột phải thành viên khi mình là trưởng/phó).
+- Đổi ảnh nhóm, đổi trưởng nhóm, link tham gia (bật/tắt/sao chép) — **Có** (panel thông tin nhóm).
+- Tham gia bằng link (`joinGroupLink`), duyệt thành viên (`getPendingGroupMembers/reviewPendingMemberRequest`), chặn thành viên (`addGroupBlockedMember`), hộp lời mời (`getGroupInviteBoxList/joinGroupInviteBox`),
   nâng lên cộng đồng (`upgradeGroupToCommunity`) — **zca-js có, hub chưa**.
 - Media Box / kho ảnh-file-link của hội thoại (`mediastore/*`, `media/oneone/*`) — hub lấy từ DB (`/media`) **Có một phần**; lấy từ server Zalo **Thiếu lib**.
 - Sự kiện nhóm realtime (`group_event`: thêm/xoá thành viên, đổi tên...) — hub reload danh bạ **Có** (chưa hiện tin hệ thống đẹp).
@@ -68,8 +68,7 @@ Ký hiệu: **Có** = đã làm; **zca-js có, hub chưa** = chỉ cần nối A
 
 ## Thứ tự nên làm tiếp (theo mức dùng hàng ngày)
 
-1. Định dạng tin nhắn + gửi link có preview + GIF (composer).
-2. Ghim tin nhắn, ghi chú/nhắc hẹn/bình chọn (bảng tin nhóm) — UI InfoPanel.
-3. Nhóm: thêm thành viên, đổi ảnh, link tham gia, duyệt thành viên, đổi trưởng nhóm.
-4. Tin nhắn thoại, danh thiếp, chọn nhiều tin → chuyển tiếp/xoá.
-5. Trang Cài đặt (hồ sơ, avatar, trạng thái, thiết bị, đăng xuất), lưu trữ hội thoại, tin nhắn nhanh, trả lời tự động.
+1. Ghim tin nhắn, ghi chú/nhắc hẹn/bình chọn (bảng tin nhóm) — UI InfoPanel.
+2. GIF (Giphy/Tenor), tin nhắn thoại, thẻ ngân hàng.
+3. Nhóm: duyệt thành viên, tham gia bằng link, chặn thành viên.
+4. Trang Cài đặt (hồ sơ, avatar, trạng thái, thiết bị, đăng xuất), lưu trữ hội thoại, trả lời tự động.
