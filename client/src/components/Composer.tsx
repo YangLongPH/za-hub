@@ -74,6 +74,9 @@ export default function Composer({ conv }: Props) {
   };
 
   const members = conv.group?.members ?? [];
+  // lúc bootstrap nhóm chỉ có memberIds (getGroupInfo không trả currentMems) → nạp hồ sơ thành viên để gợi ý @ (hub emit conversation_update)
+  const memberCount = members.length;
+  useEffect(() => { if (isGroup && !memberCount) api.group(conv.id).catch(() => {}); }, [conv.key, isGroup, memberCount]);
   const mentionList = useMemo(() => {
     if (mentionQ == null) return [];
     const l = members.filter((m) => m.id !== me?.id && (!mentionQ || matchText(m.name, mentionQ)));
