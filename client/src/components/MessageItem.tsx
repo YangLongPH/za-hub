@@ -149,7 +149,7 @@ function Body({ m, onImage }: { m: MessageView; onImage: (url: string, hd?: stri
             style={{ width: Math.round(w * scale), height: Math.round(h * scale) }}
             onClick={() => onImage(m.media?.url ?? "", m.media?.hdUrl)} loading="lazy"
           />
-          {m.text && <div className={styles.caption}><RichText text={m.text} /></div>}
+          {m.text && <div className={styles.caption}><RichText text={m.text} mentions={m.mentions} /></div>}
         </div>
       );
     }

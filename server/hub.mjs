@@ -491,7 +491,8 @@ export class Hub extends EventEmitter {
     return out;
   }
 
-  async sendFiles(key, files, caption = "") {
+  async sendFiles(key, files, caption = "", mentions = undefined) {
+    const mentionsOk = this.threadType(key) === ThreadType.Group && Array.isArray(mentions) && mentions.length ? mentions : undefined;   // chỉ nhóm mới có @
     const { id } = parseKey(key);
     const type = this.threadType(key);
     const results = [];
@@ -502,7 +503,7 @@ export class Hub extends EventEmitter {
     for (const f of files) {
       const localId = `local-${Date.now()}-${++this.localSeq}`;
       const v = { msgId: localId, cliMsgId: localId, localId, threadKey: key, from: this.myId, fromName: this.me?.name ?? "", fromAvatar: this.me?.avatar, isSelf: true, ts: Date.now(),
-        kind: isImage(f) ? "photo" : isVideo(f) ? "video" : "file", text: isImage(f) ? caption : f.filename, media: { url: "", fileName: f.filename, fileSize: f.data.length, ext: f.filename.split(".").pop() },
+        kind: isImage(f) ? "photo" : isVideo(f) ? "video" : "file", text: isImage(f) ? caption : f.filename, mentions: isImage(f) && caption ? mentionsOk : undefined, media: { url: "", fileName: f.filename, fileSize: f.data.length, ext: f.filename.split(".").pop() },
         reactions: [], status: "sending", seenBy: [], undone: false, deleted: false };
       this.db.putMessage(v); this.emit("event", { kind: "message", data: v }); localViews.push(v);
     }
@@ -510,7 +511,8 @@ export class Hub extends EventEmitter {
     const toSource = (f) => ({ data: f.data, filename: f.filename, metadata: { totalSize: f.data.length, width: f.width, height: f.height } });
     try {
       if (images.length) {
-        const r = await this.api.sendMessage({ msg: caption, attachments: images.map(toSource) }, id, type);
+        // 1 ảnh: caption + mentionInfo đi cùng ảnh; nhiều ảnh: zca-js tự tách text (kèm mentions) rồi gửi ảnh
+        const r = await this.api.sendMessage({ msg: caption, mentions: mentionsOk, attachments: images.map(toSource) }, id, type);
         r.attachment.forEach((a, i) => { const v = localViews[files.indexOf(images[i])]; results.push(this.resolveLocal(v.localId, String(a.msgId), v)); });
       }
       for (const f of others) {

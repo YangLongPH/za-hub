@@ -173,7 +173,9 @@ async function proxyMedia(url, req, res) {
         const key = decodeURIComponent(pathname.split("/")[3]);
         const { files, fields } = await readMultipart(req);
         for (const f of files) await withImageSize(f);
-        return json(res, 200, await hub.sendFiles(key, files, fields.caption ?? ""));
+        let mentions;
+        try { mentions = fields.mentions ? JSON.parse(fields.mentions) : undefined; } catch { mentions = undefined; }
+        return json(res, 200, await hub.sendFiles(key, files, fields.caption ?? "", mentions));
       }
       if (req.method === "POST" && /^\/api\/groups\/[^/]+\/avatar\/?$/.test(pathname)) {
         const id = pathname.split("/")[3];

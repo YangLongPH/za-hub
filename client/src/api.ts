@@ -48,10 +48,11 @@ export const api = {
 
   send: (key: ThreadKey, body: { text: string; styles?: unknown[]; mentions?: unknown[]; quote?: { msgId: string }; urgency?: number }) =>
     post<MessageView>(`${ck(key)}/send`, body),
-  upload: (key: ThreadKey, files: File[], caption?: string) => {
+  upload: (key: ThreadKey, files: File[], caption?: string, mentions?: unknown[]) => {
     const fd = new FormData();
     for (const f of files) fd.append("files", f, f.name);
     if (caption) fd.append("caption", caption);
+    if (mentions?.length) fd.append("mentions", JSON.stringify(mentions));
     return post<MessageView[]>(`${ck(key)}/upload`, fd);
   },
   sticker: (key: ThreadKey, s: { id: number; cateId: number; type: number }) => post<MessageView>(`${ck(key)}/sticker`, s),

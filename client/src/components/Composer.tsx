@@ -120,9 +120,10 @@ export default function Composer({ conv }: Props) {
       if (files.length) {
         const fs = files;
         setFiles([]);
-        const res = await api.upload(conv.key, fs, t || undefined);
+        const res = await api.upload(conv.key, fs, t || undefined, isGroup && t ? buildMentions(t) : undefined);
         res?.forEach?.(addMessage);
         setText("");
+        setMentions([]);
       } else {
         const parsed = parseMarkup(t);
         const body = { text: parsed.text, styles: parsed.styles.length ? parsed.styles : undefined, mentions: isGroup ? buildMentions(parsed.text) : undefined, quote: quote ? { msgId: quote.msgId } : undefined };
