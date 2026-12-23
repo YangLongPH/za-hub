@@ -145,3 +145,15 @@ export const reactionEmoji = (icon: string) => REACTION_EMOJI[icon] ?? icon;
 export const QUICK_REACTIONS: [string, string][] = [
   ["/-strong", "👍"], ["/-heart", "❤️"], [":>", "😆"], [":o", "😮"], [":-((", "😢"], [":-h", "😠"],
 ];
+
+/** Sao chép text. navigator.clipboard chỉ có trên HTTPS/localhost; hub chạy http://za-hub:8787 → fallback execCommand. */
+export async function copyText(text: string): Promise<boolean> {
+  try { if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); return true; } } catch { /* thử cách dưới */ }
+  const ta = document.createElement("textarea");
+  ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch { ok = false; }
+  document.body.removeChild(ta);
+  return ok;
+}
