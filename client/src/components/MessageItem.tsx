@@ -3,7 +3,7 @@ import { Reply, Forward, Copy, Undo2, Trash2, Download, Play, MapPin, ThumbsUp, 
 import { api, mediaUrl } from "../api";
 import { useStore } from "../store";
 import type { Conversation, MessageView } from "../types";
-import { fmtDuration, fmtSize, fmtTime, QUICK_REACTIONS, reactionEmoji } from "../util";
+import { copyText, fmtDuration, fmtSize, fmtTime, QUICK_REACTIONS, reactionEmoji } from "../util";
 import Avatar from "./Avatar";
 import RichText from "./RichText";
 import FileIcon from "./FileIcon";
@@ -35,7 +35,7 @@ function MessageItem({ m, conv, first, last, showStatus, meId }: Props) {
     const items = [
       { label: "Trả lời", icon: <Reply size={16} />, onClick: () => setQuote(m), disabled: m.undone },
       { label: "Chuyển tiếp", icon: <Forward size={16} />, onClick: () => setForward(m), disabled: m.undone },
-      ...(m.text ? [{ label: "Copy tin nhắn", icon: <Copy size={16} />, onClick: () => navigator.clipboard.writeText(m.text ?? "").then(() => showToast("Đã sao chép")) }] : []),
+      ...(m.text ? [{ label: "Copy tin nhắn", icon: <Copy size={16} />, onClick: () => void copyText(m.text ?? "").then((ok) => showToast(ok ? "Đã sao chép" : "Không sao chép được")) }] : []),
       ...(m.media?.url ? [{ label: "Tải xuống", icon: <Download size={16} />, onClick: () => window.open(mediaUrl(m.media!.url), "_blank") }] : []),
       { sep: true, label: "" },
       ...(m.isSelf && !m.undone ? [{ label: "Thu hồi", icon: <Undo2 size={16} />, onClick: () => api.undo(m.msgId).catch((e) => showToast(e.message)) }] : []),
