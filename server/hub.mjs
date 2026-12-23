@@ -220,6 +220,7 @@ export class Hub extends EventEmitter {
     await this.fillMosaic([gv]);
     this.db.putGroup(gv);
     this.ensureConversation(threadKey(1, id), { name: gv.name, avatar: gv.avatar });
+    this.emitConversation(threadKey(1, id));   // client đang mở panel nhóm nhận danh sách thành viên mới
     return gv;
   }
 
@@ -451,10 +452,24 @@ export class Hub extends EventEmitter {
     this.emit("event", { kind: "message", data: view });
     this.emitConversation(key);
     try {
+      // tin chỉ là 1 URL (không quote/style) → gửi dạng link có preview như Zalo Web (parselink + message/link); lỗi thì gửi text thường
+      const lone = !q && !styles?.length && /^https?:\/\/\S+$/i.test(text.trim()) ? text.trim() : null;
+      if (lone) {
+        try { const r = await this.api.sendLink({ link: lone, msg: "" }, id, this.threadType(key)); return this.resolveLocal(localId, String(r.msgId ?? ""), view); }
+        catch (e) { this.log.warn("sendLink", e.message); }
+      }
       const r = await this.api.sendMessage({ msg: text, styles, mentions, quote: q, urgency }, id, this.threadType(key));
       const msgId = String(r.message?.msgId ?? r.attachment?.[0]?.msgId ?? "");
       return this.resolveLocal(localId, msgId, view);
     } catch (e) { return this.failLocal(localId, view, e); }
+  }
+
+  /** Gửi danh thiếp Zalo của 1 người (zca-js tự lấy QR + số điện thoại nếu có). */
+  async sendCard(key, userId) {
+    const { id } = parseKey(key);
+    const u = this.db.getUser(String(userId));
+    const r = await this.api.sendCard({ userId: String(userId), phoneNumber: u?.phone || undefined }, id, this.threadType(key));
+    return { msgId: String(r.msgId) };
   }
 
   /** Sau khi Zalo trả msgId thật: gộp với tin echo (nếu đã về) hoặc đổi id. */

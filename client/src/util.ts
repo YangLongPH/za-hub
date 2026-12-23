@@ -1,4 +1,4 @@
-import type { Conversation, MessageView, ThreadKey } from "./types";
+import type { Conversation, MessageView, TextStyle, ThreadKey } from "./types";
 
 export const threadKey = (type: 0 | 1, id: string): ThreadKey => `${type}:${id}`;
 export function parseKey(key: ThreadKey): { type: 0 | 1; id: string } {
@@ -156,4 +156,38 @@ export async function copyText(text: string): Promise<boolean> {
   try { ok = document.execCommand("copy"); } catch { ok = false; }
   document.body.removeChild(ta);
   return ok;
+}
+
+/**
+ * Markup định dạng trong composer → text thuần + styles Zalo (b/i/u/s/c_<hex>/f_<size>).
+ * Cú pháp (giống Zalo mobile/WhatsApp): *đậm* _nghiêng_ ~gạch ngang~ __gạch chân__
+ * màu/cỡ: {red:...} {orange:...} {yellow:...} {green:...} {big:...} {small:...}. Lồng nhau được.
+ * Marker chỉ có hiệu lực khi ôm sát nội dung (không có khoảng trắng ngay sau mở / trước đóng), nên "a * b" giữ nguyên.
+ */
+export const MARKUP_STYLES: Record<string, string> = { red: "c_db342e", orange: "c_f27806", yellow: "c_f7b503", green: "c_15a85f", big: "f_18", small: "f_13" };
+const MARKUP_RULES: { re: RegExp; st: (m: RegExpMatchArray) => string; inner: (m: RegExpMatchArray) => string }[] = [
+  { re: /__(\S(?:[^_]*?\S)?)__/, st: () => "u", inner: (m) => m[1] },
+  { re: /\*(\S(?:[^*]*?\S)?)\*/, st: () => "b", inner: (m) => m[1] },
+  { re: /_(\S(?:[^_]*?\S)?)_/, st: () => "i", inner: (m) => m[1] },
+  { re: /~(\S(?:[^~]*?\S)?)~/, st: () => "s", inner: (m) => m[1] },
+  { re: /\{(red|orange|yellow|green|big|small):([^{}]+)\}/, st: (m) => MARKUP_STYLES[m[1]], inner: (m) => m[2] },
+];
+export function parseMarkup(src: string): { text: string; styles: TextStyle[] } {
+  // tìm marker xuất hiện sớm nhất, đệ quy phần trong và phần sau
+  let best: { idx: number; m: RegExpMatchArray; rule: (typeof MARKUP_RULES)[number] } | null = null;
+  for (const rule of MARKUP_RULES) {
+    const m = src.match(rule.re);
+    if (m && m.index !== undefined && (!best || m.index < best.idx)) best = { idx: m.index, m, rule };
+  }
+  if (!best) return { text: src, styles: [] };
+  const before = src.slice(0, best.idx);
+  const inner = parseMarkup(best.rule.inner(best.m));
+  const after = parseMarkup(src.slice(best.idx + best.m[0].length));
+  const start = before.length;
+  const styles: TextStyle[] = [
+    { start, len: inner.text.length, st: best.rule.st(best.m) },
+    ...inner.styles.map((s) => ({ ...s, start: s.start + start })),
+    ...after.styles.map((s) => ({ ...s, start: s.start + start + inner.text.length })),
+  ];
+  return { text: before + inner.text + after.text, styles };
 }

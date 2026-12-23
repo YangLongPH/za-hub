@@ -2,6 +2,9 @@ import type {
   Conversation, GroupView, LabelData, Me, MessageView, StickerCategory, StickerDetail, ThreadKey, UserView,
 } from "./types";
 
+/** Tin nhắn nhanh (quickmessage của Zalo): gõ /keyword để chèn title */
+export interface QuickMessage { id: number; keyword: string; type: number; createdTime: number; message: { title: string; params: string | null }; media: unknown }
+
 async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
   const init: RequestInit = { method, headers: {} };
   if (body instanceof FormData) init.body = body;
@@ -52,6 +55,10 @@ export const api = {
     return post<MessageView[]>(`${ck(key)}/upload`, fd);
   },
   sticker: (key: ThreadKey, s: { id: number; cateId: number; type: number }) => post<MessageView>(`${ck(key)}/sticker`, s),
+  sendCard: (key: ThreadKey, userId: string) => post<{ msgId: string }>(`${ck(key)}/card`, { userId }),
+  quickList: () => get<QuickMessage[]>("/api/quick"),
+  quickAdd: (keyword: string, title: string) => post<QuickMessage>("/api/quick", { keyword, title }),
+  quickRemove: (id: number) => post(`/api/quick/${id}/delete`),
   seen: (key: ThreadKey, msgIds?: string[]) => post(`${ck(key)}/seen`, { msgIds }),
   typing: (key: ThreadKey) => post(`${ck(key)}/typing`),
   draft: (key: ThreadKey, text: string) => post(`${ck(key)}/draft`, { text }),
@@ -77,6 +84,11 @@ export const api = {
   groupMembers: (id: string, body: { add?: string[]; remove?: string[] }) => post(`/api/groups/${id}/members`, body),
   groupName: (id: string, name: string) => post(`/api/groups/${id}/name`, { name }),
   leaveGroup: (id: string) => post(`/api/groups/${id}/leave`),
+  groupAdmins: (id: string, body: { add?: string[]; remove?: string[] }) => post(`/api/groups/${id}/admins`, body),
+  groupOwner: (id: string, userId: string) => post(`/api/groups/${id}/owner`, { userId }),
+  groupLink: (id: string) => get<{ link?: string; enabled: number }>(`/api/groups/${id}/link`),
+  setGroupLink: (id: string, enabled: boolean) => post<{ link?: string; enabled: number }>(`/api/groups/${id}/link`, { enabled }),
+  groupAvatar: (id: string, file: File) => { const fd = new FormData(); fd.append("file", file, file.name); return post(`/api/groups/${id}/avatar`, fd); },
   sync: (from?: number) => post("/api/sync", { from }),
 };
 

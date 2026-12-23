@@ -57,8 +57,13 @@ export function toMessageView(m, opts) {
     deleted: false,
   };
 
-  if (isObj && kind === "text") kind = view.kind = "unknown";
-  if (kind === "text") view.text = String(content ?? "");
+  // webchat có content object + action "rtf" = text có định dạng (đậm/nghiêng/màu) — echo của chính mình khi gửi kèm styles
+  if (isObj && kind === "text" && content.action === "rtf") {
+    view.text = String(content.title ?? "");
+    const rtf = parseJson(content.params);
+    if (rtf?.styles?.length) view.styles = rtf.styles;
+  } else if (isObj && kind === "text") kind = view.kind = "unknown";
+  if (kind === "text" && !isObj) view.text = String(content ?? "");
 
   const params = isObj ? parseJson(content.params) : {};
   if (isObj) {

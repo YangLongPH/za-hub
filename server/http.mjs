@@ -53,6 +53,11 @@ export function createServer(hub, { dataDir, staticDir, log = console }) {
   // ---- ghi
   on("POST", "/api/conversations/:key/send", async (p, _, b) => hub.sendText(p.key, b));
   on("POST", "/api/conversations/:key/sticker", async (p, _, b) => hub.sendSticker(p.key, b));
+  on("POST", "/api/conversations/:key/card", async (p, _, b) => hub.sendCard(p.key, b.userId));
+  // tin nhắn nhanh (quickmessage): đồng bộ với Zalo, dùng chung mọi thiết bị
+  on("GET", "/api/quick", async () => (await hub.api.getQuickMessageList()).items ?? []);
+  on("POST", "/api/quick", async (_, __, b) => (await hub.api.addQuickMessage({ keyword: b.keyword, title: b.title })).item);
+  on("POST", "/api/quick/:id/delete", async (p) => { await hub.api.removeQuickMessage(Number(p.id)); return { ok: true }; });
   on("POST", "/api/conversations/:key/seen", async (p, _, b) => hub.markSeen(p.key, b.msgIds));
   on("POST", "/api/conversations/:key/typing", async (p) => { await hub.typingTo(p.key); return { ok: true }; });
   on("POST", "/api/conversations/:key/draft", async (p, _, b) => hub.setDraft(p.key, b.text));
@@ -79,6 +84,9 @@ export function createServer(hub, { dataDir, staticDir, log = console }) {
   on("POST", "/api/groups/:id/leave", async (p) => { await hub.api.leaveGroup(p.id); hub.db.deleteGroup(p.id); hub.db.deleteConversation(`1:${p.id}`); hub.emit("event", { kind: "conversations_reset", data: null }); return { ok: true }; });
   on("POST", "/api/groups/:id/disperse", async (p) => { await hub.api.disperseGroup(p.id); hub.db.deleteGroup(p.id); hub.db.deleteConversation(`1:${p.id}`); hub.emit("event", { kind: "conversations_reset", data: null }); return { ok: true }; });
   on("POST", "/api/groups/:id/admins", async (p, _, b) => { if (b.add?.length) await hub.api.addGroupDeputy(b.add, p.id); if (b.remove?.length) await hub.api.removeGroupDeputy(b.remove, p.id); await hub.getGroup(p.id, { force: true }); return hub.emitConversation(`1:${p.id}`); });
+  on("GET", "/api/groups/:id/link", async (p) => hub.api.getGroupLinkDetail(p.id));
+  on("POST", "/api/groups/:id/link", async (p, _, b) => (b.enabled ? hub.api.enableGroupLink(p.id) : hub.api.disableGroupLink(p.id).then(() => ({ enabled: 0 }))));
+  on("POST", "/api/groups/:id/owner", async (p, _, b) => { await hub.api.changeGroupOwner(b.userId, p.id); await hub.getGroup(p.id, { force: true }); return hub.emitConversation(`1:${p.id}`); });
   on("POST", "/api/groups/:id/settings", async (p, _, b) => { await hub.api.updateGroupSettings(b, p.id); await hub.getGroup(p.id, { force: true }); return hub.emitConversation(`1:${p.id}`); });
   on("POST", "/api/sync", async (_, __, b) => hub.syncFromPhone(b));
 
