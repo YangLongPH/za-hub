@@ -2,6 +2,8 @@
 import { ThreadType } from "zca-js";
 import { EventEmitter } from "node:events";
 import { gunzipSync } from "node:zlib";
+import { appendFileSync } from "node:fs";
+import { decodeEventData } from "../node_modules/zca-js/dist/utils.js";   // exports map của zca-js không mở utils
 import { toMessageView, previewText, threadKey, parseKey, userToView, groupToView, stickerToView, syncedToMessage } from "./mapper.mjs";
 
 export class Hub extends EventEmitter {
@@ -225,11 +227,58 @@ export class Hub extends EventEmitter {
   avatarOf(uid) { if (uid === this.myId) return this.me?.avatar ?? ""; return this.db.getUser(uid)?.avatar || ""; }
 
   // ---------- listener ----------
+  /**
+   * Bắt frame WS Zalo mà zca-js không expose. Hiện dùng cho `clearUnreads` (đọc trên điện thoại / Zalo PC):
+   * cmd 504 (1-1) và 524 (nhóm) realtime, cmd 510/511 subCmd 1 (tin offline lúc kết nối) cũng kèm danh sách này.
+   * ZA_WS_DUMP=<file> → ghi thêm mọi frame đã giải mã ra file để debug.
+   */
+  tapWsFrames(l) {
+    const ws = l.ws; if (!ws || ws._zaTap) return; ws._zaTap = true;
+    const orig = ws.onmessage;
+    ws.onmessage = async (ev) => {
+      let frame;
+      try {
+        const d = ev.data;
+        if (d instanceof Buffer && d.byteLength > 4) {
+          const [version, cmd, subCmd] = [d[0], d.readUInt16LE(1), d[3]];
+          const parsed = JSON.parse(new TextDecoder().decode(d.subarray(4)));
+          let body = parsed;
+          if (typeof parsed.data === "string" && l.cipherKey) { try { body = await decodeEventData(parsed, l.cipherKey); } catch {} }
+          frame = { version, cmd, subCmd, body };
+          if (process.env.ZA_WS_DUMP) appendFileSync(process.env.ZA_WS_DUMP, JSON.stringify({ t: new Date().toISOString(), ...frame }) + "\n");
+        }
+      } catch {}
+      await orig.call(ws, ev);   // zca-js xử lý trước (lưu tin offline) rồi mới áp clearUnreads
+      try {
+        const cu = frame?.body?.data?.clearUnreads;
+        if (Array.isArray(cu) && cu.length && [504, 524, 510, 511].includes(frame.cmd)) this.onClearUnreads(cu, frame.cmd === 504 || frame.cmd === 524);
+      } catch (e) { this.log.warn("clearUnreads", e.message); }
+    };
+  }
+
+  /** Mình đã đọc tới lastMsgId ở thiết bị khác → hết unread nếu tin cuối ≤ lastMsgId (msgId Zalo tăng dần). */
+  onClearUnreads(list, live) {
+    for (const u of list) {
+      const key = threadKey(u.isGroup ? 1 : 0, String(u.idTo));
+      const conv = this.db.getConversation(key);
+      if (!conv) continue;
+      const last = this.db.lastMessage(key);
+      let readAll = true;
+      try { if (last && BigInt(last.msgId) > BigInt(u.lastMsgId)) readAll = false; } catch { readAll = !last || last.msgId === String(u.lastMsgId); }
+      const seenMsg = this.db.getMessage(String(u.lastMsgId));
+      const seenTs = seenMsg?.ts ?? (live && readAll ? Date.now() : null);
+      if (seenTs && seenTs > (this.db.kvGet("lastSeenTs:" + key) ?? 0)) this.db.kvSet("lastSeenTs:" + key, seenTs);
+      const unread = readAll ? 0 : seenTs ? this.db.countUnreadAfter(key, this.myId, seenTs) : conv.unread;
+      if (unread !== conv.unread) { this.ensureConversation(key, { unread }); this.emitConversation(key); }
+    }
+  }
+
   attachListener() {
     const l = this.api.listener;
     l.on("connected", () => { this.connected = true; this.emit("event", { kind: "presence", data: { hubConnected: true } }); this.log.info("WS Zalo connected");
       // kéo tin offline
       try { l.requestOldMessages(ThreadType.User); l.requestOldMessages(ThreadType.Group); } catch (e) { this.log.warn(e.message); }
+      this.tapWsFrames(l);
     });
     l.on("disconnected", (code, reason) => { this.connected = false; this.emit("event", { kind: "presence", data: { hubConnected: false, reason: `${code} ${reason}` } }); });
     l.on("closed", (code, reason) => {
