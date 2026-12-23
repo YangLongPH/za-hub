@@ -37,6 +37,7 @@ export function openDb(dataDir) {
     searchMsgs: db.prepare(`SELECT json FROM messages WHERE kind = 'text' AND json LIKE ? ESCAPE '\\' ORDER BY ts DESC LIMIT ?`),
     msgsAfter: db.prepare(`SELECT json FROM messages WHERE threadKey = ? AND sender = ? AND ts <= ? AND ts > ?`),
     selfMsgsBefore: db.prepare(`SELECT json FROM messages WHERE threadKey = ? AND sender = ? AND msgId <= ? ORDER BY ts DESC LIMIT 50`),
+    unreadAfter: db.prepare(`SELECT COUNT(*) AS n FROM messages WHERE threadKey = ? AND sender != ? AND ts > ?`),
 
     upConv: db.prepare(`INSERT INTO conversations (key, type, id, name, avatar, lastTs, unread, pinned, muted, hidden, labels, draft, json)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -86,6 +87,8 @@ export function openDb(dataDir) {
       return st.searchMsgs.all(`%"text":"%${esc}%`, limit).map(J).filter((m) => m.text?.toLowerCase().includes(q.toLowerCase()));
     },
     messagesFromSenderUpTo(threadKey, sender, msgId) { return st.selfMsgsBefore.all(threadKey, sender, msgId).map(J); },
+    /** số tin người khác gửi sau mốc ts (tính lại unread khi biết đã đọc tới đâu ở thiết bị khác) */
+    countUnreadAfter(threadKey, myId, ts) { return st.unreadAfter.get(threadKey, myId, ts)?.n ?? 0; },
 
     putConversation(c) {
       const { lastMsg, typing, group, user, ...rest } = c;
