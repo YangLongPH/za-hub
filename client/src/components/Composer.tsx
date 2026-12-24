@@ -80,7 +80,8 @@ export default function Composer({ conv }: Props) {
   const mentionList = useMemo(() => {
     if (mentionQ == null) return [];
     const l = members.filter((m) => m.id !== me?.id && (!mentionQ || matchText(m.name, mentionQ)));
-    const all = !mentionQ || matchText("Tất cả", mentionQ) ? [{ id: "-1", name: "Tất cả", avatar: "" }] : [];
+    // tag cả nhóm: Zalo chuẩn là "@All" với uid -1 (zca-js tự đặt type 1)
+    const all = !mentionQ || matchText("All", mentionQ) || matchText("Tất cả", mentionQ) ? [{ id: "-1", name: "All", avatar: "" }] : [];
     return [...all, ...l].slice(0, 8);
   }, [mentionQ, members, me]);
 
@@ -291,7 +292,7 @@ export default function Composer({ conv }: Props) {
         <div className={styles.mentionPop}>
           {mentionList.map((m, i) => (
             <button key={m.id} className={`${styles.mentionItem} ${i === mentionIdx ? styles.mentionActive : ""}`} onMouseDown={(e) => { e.preventDefault(); pickMention(m); }}>
-              <Avatar src={m.avatar} name={m.name} size={28} /> <span className="ellipsis">{m.name}</span>
+              <Avatar src={m.avatar} name={m.name} size={28} /> <span className="ellipsis">{m.id === "-1" ? "All — Báo cho cả nhóm" : m.name}</span>
             </button>
           ))}
         </div>
