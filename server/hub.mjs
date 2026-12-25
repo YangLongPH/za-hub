@@ -339,6 +339,8 @@ export class Hub extends EventEmitter {
     if (isNewer) patch.lastTs = view.ts;
     if (!m.isSelf && !old && !existing && !this.isThreadActive(key)) patch.unread = (conv.unread ?? 0) + 1;
     if (old && !m.isSelf && !existing && !this.isThreadActive(key) && view.ts > (db.kvGet("lastSeenTs:" + key) ?? 0)) patch.unread = (conv.unread ?? 0) + 1;
+    // mình trả lời (kể cả từ thiết bị khác) = đã đọc hết tin trước đó, như Zalo
+    if (m.isSelf && isNewer && conv.unread) { patch.unread = 0; db.kvSet("lastSeenTs:" + key, view.ts); }
     if (m.isSelf && conv.draft) patch.draft = null;
     this.ensureConversation(key, patch);
 
