@@ -4,10 +4,18 @@
 .toolbar { display: flex; align-items: center; gap: 2px; padding: 4px 10px; border-bottom: 1px solid var(--border); }
 .toolbar label { cursor: pointer; }
 .inputRow { display: flex; align-items: flex-end; gap: 6px; padding: 8px 12px 10px 16px; }
+.inputWrap { flex: 1; position: relative; min-width: 0; display: flex; }
 .input {
   flex: 1; border: 0; outline: 0; resize: none; font-size: 14px; line-height: 20px; padding: 6px 0; max-height: 160px;
-  background: transparent; min-height: 32px;
+  background: transparent; min-height: 32px; position: relative; font-family: inherit; letter-spacing: normal; word-break: break-word;
 }
+/* nền highlight tag: cùng metric chữ với .input, chữ trong suốt, chỉ hiện nền của <mark> */
+.backdrop {
+  position: absolute; inset: 0; overflow: hidden; pointer-events: none; color: transparent;
+  font-size: 14px; line-height: 20px; padding: 6px 0; font-family: inherit; letter-spacing: normal;
+  white-space: pre-wrap; word-break: break-word; overflow-wrap: break-word;
+}
+.tag { background: rgba(0, 104, 255, .16); color: transparent; border-radius: 3px; }
 .input::placeholder { color: var(--muted); }
 .right { display: flex; align-items: center; gap: 2px; }
 .sendBtn { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; color: var(--blue); border-radius: 6px; }

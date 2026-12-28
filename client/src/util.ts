@@ -1,4 +1,4 @@
-import type { Conversation, MessageView, TextStyle, ThreadKey } from "./types";
+import type { Conversation, Mention, MessageView, TextStyle, ThreadKey } from "./types";
 
 export const threadKey = (type: 0 | 1, id: string): ThreadKey => `${type}:${id}`;
 export function parseKey(key: ThreadKey): { type: 0 | 1; id: string } {
@@ -190,4 +190,40 @@ export function parseMarkup(src: string): { text: string; styles: TextStyle[] } 
     ...after.styles.map((s) => ({ ...s, start: s.start + start + inner.text.length })),
   ];
   return { text: before + inner.text + after.text, styles };
+}
+
+/**
+ * Tìm các "@Tên" trong text khớp thành viên nhóm → mentions Zalo (pos/len theo UTF-16 như Zalo).
+ * Không phụ thuộc việc chọn từ popup: gõ tay, nháp khôi phục, dán lại đều thành tag.
+ * Tên dài khớp trước ("@Anh Tuấn" thắng "@Anh"); cùng tên thì ứng viên đứng trước (tag đã chọn) thắng.
+ */
+export function findMentions(text: string, cands: { uid: string; name: string }[]): Mention[] {
+  const list = cands.filter((c) => c.name).sort((a, b) => b.name.length - a.name.length);
+  const out: Mention[] = [];
+  for (let i = text.indexOf("@"); i >= 0; i = text.indexOf("@", i + 1)) {
+    if (i > 0 && /[\p{L}\p{N}]/u.test(text[i - 1])) continue;   // a@b (email) không phải tag
+    const c = list.find((c) => text.startsWith(c.name, i + 1) && !/[\p{L}\p{N}]/u.test(text[i + 1 + c.name.length] ?? ""));
+    if (!c) continue;
+    out.push({ uid: c.uid, pos: i, len: c.name.length + 1 });
+    i += c.name.length;
+  }
+  return out;
+}
+
+/** parseMarkup nhưng giữ nguyên các đoạn @Tên (tên có _ * ~ không bị hiểu là định dạng) và trả mentions theo vị trí sau khi parse. */
+export function parseMarkupWithMentions(src: string, mentions: Mention[]): { text: string; styles: TextStyle[]; mentions: Mention[] } {
+  // thay mỗi tag bằng 1 dãy ký tự Private Use cùng độ dài → parse → trả tên thật về đúng chỗ
+  const mark = (k: number) => String.fromCharCode(0xe000 + k);
+  let masked = src;
+  mentions.forEach((m, k) => { masked = masked.slice(0, m.pos) + mark(k).repeat(m.len) + masked.slice(m.pos + m.len); });
+  const p = parseMarkup(masked);
+  let text = p.text;
+  const out: Mention[] = [];
+  mentions.forEach((m, k) => {
+    const pos = text.indexOf(mark(k).repeat(m.len));
+    if (pos < 0) return;
+    text = text.slice(0, pos) + src.slice(m.pos, m.pos + m.len) + text.slice(pos + m.len);
+    out.push({ uid: m.uid, pos, len: m.len });
+  });
+  return { text, styles: p.styles, mentions: out.sort((a, b) => a.pos - b.pos) };
 }
