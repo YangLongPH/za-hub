@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Smile, Image, Paperclip, Contact, Type, ThumbsUp, X, Send, Sticker as StickerIcon, Zap, Bold, Italic, Underline, Strikethrough, Plus, Trash2 } from "lucide-react";
 import { api, type QuickMessage } from "../api";
 import { useStore } from "../store";
-import type { Conversation, Mention } from "../types";
-import { debounce, matchText, parseMarkup, throttle } from "../util";
+import type { Conversation } from "../types";
+import { debounce, findMentions, matchText, parseMarkupWithMentions, throttle } from "../util";
 import Avatar from "./Avatar";
 import StickerPicker from "./StickerPicker";
 import EmojiPicker from "./EmojiPicker";
@@ -21,13 +21,14 @@ export default function Composer({ conv }: Props) {
   const addMessage = useStore((s) => s.addMessage);
   const me = useStore((s) => s.me);
   const ta = useRef<HTMLTextAreaElement>(null);
+  const backdrop = useRef<HTMLDivElement>(null);
   const [text, setText] = useState(conv.draft ?? "");
   const [picker, setPicker] = useState<"sticker" | "emoji" | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [sending, setSending] = useState(false);
   const [mentionQ, setMentionQ] = useState<string | null>(null);
   const [mentionIdx, setMentionIdx] = useState(0);
-  const [mentions, setMentions] = useState<{ tag: MentionTag; pos: number }[]>([]);
+  const [picked, setPicked] = useState<MentionTag[]>([]);   // tag đã chọn từ gợi ý → ưu tiên uid này khi trùng tên
   const [drag, setDrag] = useState(false);
   const [fmtBar, setFmtBar] = useState(false);
   const [cardDlg, setCardDlg] = useState(false);
@@ -93,24 +94,18 @@ export default function Composer({ conv }: Props) {
     const at = before.lastIndexOf("@");
     const label = `@${m.name} `;
     const nv = text.slice(0, at) + label + text.slice(caret);
-    setMentions((ms) => [...ms.filter((x) => x.pos < at), { tag: { uid: m.id, name: m.name }, pos: at }]);
+    setPicked((ps) => [{ uid: m.id, name: m.name }, ...ps.filter((p) => p.uid !== m.id)]);
     setText(nv);
+    saveDraft(nv);
     setMentionQ(null);
     requestAnimationFrame(() => { el.focus(); el.setSelectionRange(at + label.length, at + label.length); resize(); });
   };
 
-  const buildMentions = (t: string): Mention[] => {
-    const out: Mention[] = [];
-    for (const { tag } of mentions) {
-      const label = `@${tag.name}`;
-      let idx = t.indexOf(label);
-      while (idx >= 0) {
-        if (!out.some((o) => o.pos === idx)) { out.push({ uid: tag.uid, pos: idx, len: label.length }); break; }
-        idx = t.indexOf(label, idx + 1);
-      }
-    }
-    return out;
-  };
+  // mọi "@Tên" khớp thành viên đều là tag (không chỉ cái chọn từ popup) — cùng nguồn cho highlight và lúc gửi
+  const mentionCands = useMemo(() => isGroup
+    ? [...picked, { uid: "-1", name: "All" }, ...members.filter((m) => m.id !== me?.id).map((m) => ({ uid: m.id, name: m.name }))]
+    : [], [isGroup, picked, members, me]);
+  const tagged = useMemo(() => findMentions(text, mentionCands), [text, mentionCands]);
 
   const send = useCallback(async () => {
     const t = text.trim();
@@ -121,15 +116,16 @@ export default function Composer({ conv }: Props) {
       if (files.length) {
         const fs = files;
         setFiles([]);
-        const res = await api.upload(conv.key, fs, t || undefined, isGroup && t ? buildMentions(t) : undefined);
+        const ms = isGroup && t ? findMentions(t, mentionCands) : [];
+        const res = await api.upload(conv.key, fs, t || undefined, ms.length ? ms : undefined);
         res?.forEach?.(addMessage);
         setText("");
-        setMentions([]);
+        setPicked([]);
       } else {
-        const parsed = parseMarkup(t);
-        const body = { text: parsed.text, styles: parsed.styles.length ? parsed.styles : undefined, mentions: isGroup ? buildMentions(parsed.text) : undefined, quote: quote ? { msgId: quote.msgId } : undefined };
+        const parsed = parseMarkupWithMentions(t, isGroup ? findMentions(t, mentionCands) : []);
+        const body = { text: parsed.text, styles: parsed.styles.length ? parsed.styles : undefined, mentions: parsed.mentions.length ? parsed.mentions : undefined, quote: quote ? { msgId: quote.msgId } : undefined };
         setText("");
-        setMentions([]);
+        setPicked([]);
         setQuote(null);
         saveDraft("");
         const m = await api.send(conv.key, body);
@@ -141,7 +137,7 @@ export default function Composer({ conv }: Props) {
       setSending(false);
       requestAnimationFrame(() => { resize(); ta.current?.focus(); });
     }
-  }, [text, files, sending, conv.key, quote, isGroup, mentions]);
+  }, [text, files, sending, conv.key, quote, isGroup, mentionCands]);
 
   const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (mentionQ != null && mentionList.length) {
@@ -274,10 +270,20 @@ export default function Composer({ conv }: Props) {
       )}
 
       <div className={styles.inputRow}>
-        <textarea
-          ref={ta} value={text} rows={1} placeholder={placeholder} className={styles.input}
-          onChange={onChange} onKeyDown={onKey} onPaste={onPaste}
-        />
+        <div className={styles.inputWrap}>
+          {/* lớp nền sau textarea: tô các @Tên đã thành tag (cùng font/padding nên chữ trùng khít) */}
+          {tagged.length > 0 && (
+            <div ref={backdrop} className={styles.backdrop} aria-hidden>
+              {tagged.map((m, i) => [text.slice(i ? tagged[i - 1].pos + tagged[i - 1].len : 0, m.pos), <mark key={m.pos} className={styles.tag}>{text.slice(m.pos, m.pos + m.len)}</mark>])}
+              {text.slice(tagged[tagged.length - 1].pos + tagged[tagged.length - 1].len)}{"\u200b"}
+            </div>
+          )}
+          <textarea
+            ref={ta} value={text} rows={1} placeholder={placeholder} className={styles.input}
+            onChange={onChange} onKeyDown={onKey} onPaste={onPaste}
+            onScroll={(e) => { if (backdrop.current) backdrop.current.scrollTop = e.currentTarget.scrollTop; }}
+          />
+        </div>
         <div className={styles.right}>
           <button className={`icon-btn ${picker === "emoji" ? "active" : ""}`} title="Biểu cảm" onClick={() => setPicker(picker === "emoji" ? null : "emoji")}><Smile size={22} /></button>
           {text.trim() || files.length ? (
