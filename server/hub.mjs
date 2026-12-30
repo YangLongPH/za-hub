@@ -268,6 +268,23 @@ export class Hub extends EventEmitter {
     };
   }
 
+  /** requestOldMessages không trả tin nhóm lỡ lúc WS chết → kéo trang mới nhất từng nhóm, lưu tin sau mốc tin cuối hub có. */
+  async backfillGroups() {
+    const convs = this.db.listConversations();
+    const since = Math.max(0, ...convs.map((c) => c.lastTs ?? 0)) - 10 * 60_000;
+    let n = 0;
+    for (const c of convs.filter((c) => c.type === 1)) {
+      try {
+        const r = await this.api.getCloudMessage(c.id);
+        const msgs = (r.groupMsgs ?? []).filter((m) => Number(m.data.ts) > since && !this.db.getMessage(String(m.data.msgId)));
+        msgs.sort((a, b) => Number(a.data.ts) - Number(b.data.ts));
+        for (const m of msgs) await this.onMessage(m, { old: true });
+        n += msgs.length;
+      } catch (e) { if (!/Stop retry/.test(e.message)) this.log.warn("backfill", c.id, e.message); }
+    }
+    if (n) this.log.info(`Kéo bù ${n} tin nhóm`);
+  }
+
   /** Mình đã đọc tới lastMsgId ở thiết bị khác → hết unread nếu tin cuối ≤ lastMsgId (msgId Zalo tăng dần). */
   onClearUnreads(list, live) {
     for (const u of list) {
@@ -291,6 +308,7 @@ export class Hub extends EventEmitter {
       // kéo tin offline
       try { l.requestOldMessages(ThreadType.User); l.requestOldMessages(ThreadType.Group); } catch (e) { this.log.warn(e.message); }
       this.tapWsFrames(l);
+      this.backfillGroups().catch((e) => this.log.warn("backfill", e.message));
     });
     l.on("disconnected", (code, reason) => { this.connected = false; this.emit("event", { kind: "presence", data: { hubConnected: false, reason: `${code} ${reason}` } }); });
     l.on("closed", (code, reason) => {
