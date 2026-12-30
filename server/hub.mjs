@@ -235,8 +235,19 @@ export class Hub extends EventEmitter {
    */
   tapWsFrames(l) {
     const ws = l.ws; if (!ws || ws._zaTap) return; ws._zaTap = true;
+    // Mạng rớt (đổi NAT/DNS) để lại TCP half-open: không có close nên không reconnect, hub im lặng không nhận tin.
+    // Ping WS mỗi 30s, 60s không có pong/khung nào → terminate cho zca-js/closed handler kết nối lại.
+    let aliveAt = Date.now();
+    ws.on("pong", () => { aliveAt = Date.now(); });
+    const watchdog = setInterval(() => {
+      if (ws.readyState !== ws.OPEN) return clearInterval(watchdog);
+      if (Date.now() - aliveAt > 60_000) { this.log.error("WS Zalo không phản hồi 60s → kết nối lại"); clearInterval(watchdog); return ws.terminate(); }
+      try { ws.ping(); } catch {}
+    }, 30_000);
+    ws.on("close", () => clearInterval(watchdog));
     const orig = ws.onmessage;
     ws.onmessage = async (ev) => {
+      aliveAt = Date.now();
       let frame;
       try {
         const d = ev.data;
